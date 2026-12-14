@@ -10,7 +10,7 @@
 html,body{width:100%;height:100%;overflow:hidden;background:#05080f;color:#e8f1ff;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
   font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;user-select:none}
 #game{position:fixed;inset:0}
-#game canvas{display:block}
+#game canvas{display:block;width:100%!important;height:100%!important}
 .hidden{display:none!important}
 
 /* ---------- HUD ---------- */
@@ -128,11 +128,11 @@ button:hover{filter:brightness(1.2)}
 #tbMute{top:12px;right:calc(62px + env(safe-area-inset-right));width:40px;height:40px;font-size:15px}
 body.touch #keys,body.touch #skills,body.touch .ctrl,body.touch .note{display:none}
 body.touch .tctrl{display:block;font-size:13px;line-height:1.75;margin:10px 0 14px;background:rgba(10,16,28,.7);padding:8px 14px;border-left:3px solid #3aa0ff}
-body.touch #right{right:auto;left:50%;transform:translateX(-50%);bottom:8px;align-items:center;gap:6px}
+body.touch #right{right:auto;left:calc(50% - 40px);transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom));align-items:center;gap:6px;flex-direction:column-reverse}
 body.touch #team{left:calc(10px + env(safe-area-inset-left));bottom:auto;top:58px;gap:5px}
 body.touch .mem{width:140px;padding:3px 8px 5px;pointer-events:auto}
 body.touch .mem .nm small{display:none}
-body.touch .slot{width:34px;height:34px}
+body.touch .slot{width:38px;height:38px}
 body.touch #bossbar{width:52vw;top:10px}
 body.touch #bossname b{font-size:15px}
 body.touch #timer{font-size:16px;top:10px}
