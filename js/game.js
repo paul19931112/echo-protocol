@@ -1052,7 +1052,15 @@ renderer.domElement.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouseL = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseL = false; if (MODE === 'play') setPause(true); });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); buildPost(); checkOrient(); });
+// 手機轉向／全螢幕時 resize 事件常常比實際尺寸更新早觸發，所以每幀檢查一次尺寸
+let viewW = innerWidth, viewH = innerHeight;
+function fitView() {
+  if (innerWidth === viewW && innerHeight === viewH) return;
+  viewW = innerWidth; viewH = innerHeight;
+  camera.aspect = viewW / viewH; camera.updateProjectionMatrix(); renderer.setSize(viewW, viewH); buildPost(); checkOrient();
+}
+const fitSoon = () => { viewW = -1; fitView(); [100, 300, 700].forEach(ms => setTimeout(() => { viewW = -1; fitView(); }, ms)); };
+addEventListener('resize', fitSoon); addEventListener('orientationchange', fitSoon); document.addEventListener('fullscreenchange', fitSoon);
 
 /* ================= 玩家更新 ================= */
 const projGeo = new THREE.SphereGeometry(.13, 8, 6);
@@ -1226,6 +1234,7 @@ const HINTS = IS_TOUCH ? ['按住「攻」連段攻擊，打中會產生訊號�
 let last = performance.now();
 function loop(now) { requestAnimationFrame(loop); frame(now); }
 function frame(now) {
+  fitView();
   let rdt = clamp((now - last) / 1000, 0, .05); last = now;
   if (MODE === 'play') {
     if (toastTimer > 0) { toastTimer -= rdt; if (toastTimer <= 0) $('toast').classList.remove('on'); }
