@@ -53,6 +53,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05080f;color:#e8f1f
 .slot.b{background:radial-gradient(circle at 35% 30%,#d6f0ff,#2fa8ff 55%,#063b7a);border-color:#77c7ff;box-shadow:0 0 10px #2fa8ffaa}
 .slot.y{background:radial-gradient(circle at 35% 30%,#fff6cf,#ffbf1f 55%,#7a5000);border-color:#ffd877;box-shadow:0 0 10px #ffbf1faa}
 .slot.grp{outline:2px solid #fff;outline-offset:2px}
+.slot:active{transform:scale(.85)}
+.slot.q{animation:qblink .25s infinite alternate}
+@keyframes qblink{to{filter:brightness(2.2);transform:scale(1.12)}}
+.orbfly{position:fixed;z-index:20;border-radius:50%;pointer-events:none;animation:orbfly .55s ease-out forwards}
+.orbfly.r{background:radial-gradient(circle,#fff,#ff3050 60%);box-shadow:0 0 18px #ff3050}
+.orbfly.b{background:radial-gradient(circle,#fff,#2fa8ff 60%);box-shadow:0 0 18px #2fa8ff}
+.orbfly.y{background:radial-gradient(circle,#fff,#ffbf1f 60%);box-shadow:0 0 18px #ffbf1f}
+@keyframes orbfly{0%{transform:scale(1);opacity:1}35%{transform:translateY(-34px) scale(1.5);opacity:1}100%{transform:translateY(-70px) scale(2.6);opacity:0}}
+#orbcall{position:absolute;left:0;right:0;bottom:150px;text-align:center;font-size:24px;font-weight:bold;letter-spacing:4px;color:#fff;opacity:0;
+  text-shadow:0 0 12px var(--c),0 0 24px var(--c),0 2px 0 #000}
+#orbcall.big{font-size:34px}
+#orbcall.go{animation:orbcall .8s ease-out}
+@keyframes orbcall{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+#skflash{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 10px var(--c)}
+#skflash.go{animation:skflash .45s ease-out}
+@keyframes skflash{0%{opacity:1}100%{opacity:0}}
 #misc{display:flex;gap:14px;align-items:center;font-size:12px;color:#9fb3cc}
 #dodges{display:flex;gap:4px}
 #dodges i{width:22px;height:7px;background:#3a4a60;transform:skewX(-20deg)}
@@ -174,6 +190,8 @@ body.touch #toast{font-size:26px}
     <div id="orbs"></div>
   </div>
   <div id="hint"></div>
+  <div id="skflash"></div>
+  <div id="orbcall"></div>
   <div id="toast"></div>
   <div id="cutin"></div>
 </div>
