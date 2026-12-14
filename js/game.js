@@ -584,7 +584,8 @@ function renderOrbs() {
   // 標出可組成 3 連的群
   const grp = new Array(orbs.length).fill(false);
   for (let i = 0; i + 2 < orbs.length; i++) if (orbs[i] === orbs[i + 1] && orbs[i] === orbs[i + 2]) grp[i] = grp[i + 1] = grp[i + 2] = true;
-  for (let i = 0; i < ORB_MAX; i++) slots[i].className = 'slot' + (i < orbs.length ? ' ' + ORB_CLS[orbs[i]] + (grp[i] ? ' grp' : '') : '');
+  const q = P && P.orbBuf;
+  for (let i = 0; i < ORB_MAX; i++) slots[i].className = 'slot' + (i < orbs.length ? ' ' + ORB_CLS[orbs[i]] + (grp[i] ? ' grp' : '') + (q && i === q.i ? ' q' : '') : '');
 }
 function updateHud() {
   const m = Math.floor(G.t / 60), s = (G.t % 60).toFixed(1).padStart(4, '0');
@@ -970,19 +971,42 @@ function useOrbColor(c) {
   for (let k = 0; k < orbs.length; k++) if (orbs[k] === c && (k === 0 || orbs[k - 1] !== c)) { let n = 0; while (orbs[k + n] === c) n++; if (Math.min(n, 3) > bestN) { bestN = Math.min(n, 3); best = k; } }
   useOrbAt(best);
 }
+const orbBlocked = () => P.hurtT > 0 || (P.act && P.act.ult);
 function useOrbAt(i) {
-  if (i >= orbs.length || !alive() || P.hurtT > 0 || (P.act && P.act.ult)) return;
+  if (i >= orbs.length || MODE !== 'play' || G.ended) return;
+  // 受擊硬直、終結技、倒地換人中：先記下來，一能動就自動放（以前會直接吃掉這次點擊）
+  if (!alive() || orbBlocked()) {
+    P.orbBuf = { i, c: orbs[i], t: 1.2 };
+    renderOrbs(); sfxTone(380);
+    return;
+  }
+  P.orbBuf = null;
   const c = orbs[i]; let s = i; while (s > 0 && orbs[s - 1] === c) s--;
   let n = 0; while (orbs[s + n] === c && n < 3) n++;
   if (i >= s + n) s = i - n + 1;
+  const d = cur().def;
+  orbFx(s, n, c, d.skills[c]);
   orbs.splice(s, n); renderOrbs();
   cur().energy = Math.min(100, cur().energy + [10, 22, 40][n - 1]);
-  const a = skillAct(cur().def.id, c, n);
+  const a = skillAct(d.id, c, n);
   startAct(a); P.combo = 0;
-  sfx('skill');
-  const d = cur().def;
-  if (n === 3) { dmgNum(P.pos.clone().setY(2.8), `三消·${d.skills[c]}`, 'crit'); flash(P.pos.clone().setY(1.2), ORB_HEX[c], 5, .3); }
+  sfx('skill'); sfxTone(520 + n * 180); if (n === 3) setTimeout(() => sfxTone(1250), 70);
+  if (navigator.vibrate) navigator.vibrate(n === 3 ? [25, 30, 45] : 18);
+  if (n === 3) flash(P.pos.clone().setY(1.2), ORB_HEX[c], 5, .3);
+  else flash(P.pos.clone().setY(1.2), ORB_HEX[c], 2.5 + n, .2);
   if (G.hintStep < 2) G.hintStep = 2;
+}
+// 消球回饋：被消掉的球飛起爆開、技能名稱跳出、畫面邊緣閃一下該顏色
+function orbFx(s, n, c, name) {
+  const slots = $('orbs').children, css = ['#ff3050', '#2fa8ff', '#ffbf1f'][c];
+  for (let k = s; k < s + n; k++) {
+    const r = slots[k].getBoundingClientRect(), f = document.createElement('div');
+    f.className = 'orbfly ' + ORB_CLS[c]; f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; f.style.width = r.width + 'px'; f.style.height = r.height + 'px';
+    f.style.animationDelay = (k - s) * 40 + 'ms'; document.body.appendChild(f); setTimeout(() => f.remove(), 700);
+  }
+  const call = $('orbcall'); call.textContent = (n === 3 ? '三消！' : '') + name + (n === 2 ? ' ×2' : ''); call.style.setProperty('--c', css);
+  call.classList.toggle('big', n === 3); call.classList.remove('go'); void call.offsetWidth; call.classList.add('go');
+  const fl = $('skflash'); fl.style.setProperty('--c', css + (n === 3 ? 'aa' : '66')); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
 }
 function tryUlt() {
   const c = cur(); if (!alive() || c.energy < 100 || (P.act && P.act.ult) || B.state === 'dead') return;
@@ -1117,6 +1141,14 @@ function updatePlayer(dt) {
   P.iframe -= dt; P.dodgeT += dt; P.switchCD = Math.max(0, P.switchCD - dt); G.perfectCD -= dt;
   if (P.dodges < 3) { P.dodgeRe += dt; if (P.dodgeRe >= 2.2) { P.dodgeRe = 0; P.dodges++; } } else P.dodgeRe = 0;
   if (P.bufT > 0) P.bufT -= dt; else P.buf = null;
+  if (P.orbBuf) {
+    const ob = P.orbBuf; ob.t -= dt;
+    if (ob.t <= 0) { P.orbBuf = null; renderOrbs(); }
+    else if (alive() && !orbBlocked()) {
+      const k = orbs[ob.i] === ob.c ? ob.i : orbs.indexOf(ob.c);
+      P.orbBuf = null; if (k >= 0) useOrbAt(k); else renderOrbs();
+    }
+  }
   if (P.downT > 0) {
     P.downT -= dt; m.g.rotation.x = lerp(m.g.rotation.x, -Math.PI / 2, dt * 6); m.g.position.y = .25;
     if (P.downT <= 0) {
@@ -1176,6 +1208,7 @@ function updatePlayer(dt) {
   m.legL.rotation.x = lerp(m.legL.rotation.x, lx, k); m.legR.rotation.x = lerp(m.legR.rotation.x, rx, k);
   m.armL.rotation.x = lerp(m.armL.rotation.x, la, k); m.armR.rotation.x = lerp(m.armR.rotation.x, ra, k);
   m.armR.rotation.z = lerp(m.armR.rotation.z, raz, k);
+  if (!spinY) m.torso.rotation.y = ((m.torso.rotation.y + Math.PI) % TAU + TAU) % TAU - Math.PI; // 迴旋斬結束後不要倒轉好幾圈
   m.torso.rotation.y = lerp(m.torso.rotation.y, tw + spinY, spinY ? 1 : k); m.torso.rotation.x = lerp(m.torso.rotation.x, lean, k);
   m.g.position.y = anim === 'run' ? Math.abs(sw) * .08 : 0;
   m.g.visible = true;
