@@ -277,8 +277,8 @@ function updateDmgNums(dt) {
 const CHARS = [
   { id: 'rin', name: '凜', title: '緋刃·突擊型', color: 0xff4060, css: '#ff4060', body: 0x262b38, hair: 0x1a1a26, dark: 0x16171f, armor: 0x8a1a2c, brow: '#1a1a26', weapon: 'sword', maxHp: 1400, speed: 7.8,
     skills: ['瞬影突刺', '迴旋斬', '破空斬'], ult: '千刃·緋櫻' },
-  { id: 'vera', name: '薇拉', title: '蒼星·射擊型', color: 0x40b8ff, css: '#40b8ff', body: 0x2a3550, hair: 0xb9c3de, dark: 0x1e2433, armor: 0x5f7fb0, brow: '#8a96b0', weapon: 'gun', maxHp: 1100, speed: 7.6,
-    skills: ['散射', '冰鎖彈', '穿甲狙擊'], ult: '軌道炮·極光' },
+  { id: 'vera', name: '薇拉', title: '霜刃·劍氣型', color: 0x35e0cc, css: '#35d8c6', weapon: 'katana', maxHp: 1100, speed: 7.6,
+    skills: ['散華劍氣', '冰鎖斬', '貫空一閃'], ult: '居合·極光' },
   { id: 'gou', name: '鋼', title: '金壁·重裝型', color: 0xffc23d, css: '#ffc23d', body: 0x3d3428, hair: 0x6a3a1c, dark: 0x22201e, armor: 0x6b5a40, brow: '#3a2010', scale: 1.1, weapon: 'hammer', maxHp: 2000, speed: 6.6,
     skills: ['震地', '堅壁', '重錘落'], ult: '不落堡壘' },
 ];
@@ -340,6 +340,7 @@ function rbox(w, h, d, r) {
 }
 /* ---- 角色模型 ---- */
 function makeChar(def) {
+  if (def.id === 'vera') return makeVera(def); // 模型在 js/vera.js
   const g = new THREE.Group(), id = def.id, S = def.scale || 1;
   const suit = toon(def.body), skin = toon(0xffe3d4), hair = toon(def.hair, { side: THREE.DoubleSide }), dark = toon(def.dark || 0x1d2029);
   const armor = toon(def.armor || 0x3a3f4d), acc = toon(def.color, { emissive: def.color, emissiveIntensity: .35 });
@@ -355,7 +356,7 @@ function makeChar(def) {
   const hip = pivot(root, 0, .9, 0);
   const legL = pivot(hip, -.12, 0, 0), legR = pivot(hip, .12, 0, 0);
   for (const L of [legL, legR]) {
-    add(cyl(.095, .08, .46), id === 'vera' ? dark : suit, 0, -.23, 0, L);
+    add(cyl(.095, .08, .46), suit, 0, -.23, 0, L);
     add(sph(.08), armor, 0, -.46, .01, L);
     add(cyl(.08, .065, .38), dark, 0, -.66, 0, L);
     add(box(.13, .22, .15), armor, 0, -.62, .025, L);
@@ -387,7 +388,7 @@ function makeChar(def) {
   for (const [A, s] of [[armL, -1], [armR, 1]]) {
     add(sph(id === 'gou' ? .14 : .1), armor, 0, .02, 0, A);
     add(cyl(.06, .055, .28), suit, 0, -.15, 0, A);
-    add(cyl(.055, .05, .26), id === 'vera' ? white : dark, 0, -.42, 0, A);
+    add(cyl(.055, .05, .26), dark, 0, -.42, 0, A);
     add(box(.11, .12, .12), armor, 0, -.44, 0, A);
     add(box(.13, .015, .015), glow, 0, -.44, .07, A).userData.noOutline = true;
     add(sph(.055), dark, 0, -.58, 0, A);
@@ -404,16 +405,6 @@ function makeChar(def) {
     // 短裙
     const sk = add(new THREE.CylinderGeometry(.19, .27, .2, 14, 1, true), toon(0x1d2029, { side: THREE.DoubleSide }), 0, -.08, 0, torso); sk.userData.noOutline = true;
     add(new THREE.TorusGeometry(.27, .012, 6, 28), glow, 0, -.18, 0, torso, Math.PI / 2).userData.noOutline = true;
-  } else if (id === 'vera') {
-    // 長直髮＋髮夾
-    const hb = pivot(head, 0, 0, -.15); hb.userData.base = .12; tails.push(hb);
-    add(box(.34, .55, .07), hair, 0, -.25, -.02, hb);
-    add(cone(.17, .14, 4), hair, 0, -.58, -.02, hb, Math.PI, Math.PI / 4, 0).scale.set(1, 1, .35);
-    add(box(.08, .03, .03), glow, .15, .1, .12, head).userData.noOutline = true;
-    add(box(.05, .03, .03), glow, .17, .06, .1, head).userData.noOutline = true;
-    // 白色長外套
-    add(cyl(.235, .17, .42, 14), white, 0, .36, 0, torso);
-    for (const [s, z] of [[-1, -.08], [1, -.08], [0, -.15]]) { const ct = pivot(torso, s * .14, -.02, z); ct.userData.base = .1; tails.push(ct); add(box(.17, .62, .03), white, 0, -.3, 0, ct, 0, s * .5, 0); add(box(.17, .02, .035), glow, 0, -.6, 0, ct, 0, s * .5, 0).userData.noOutline = true; }
   } else {
     // 刺蝟頭＋頭帶
     for (let i = 0; i < 7; i++) { const a = (i / 6 - .5) * 2.2; add(cone(.06, .2, 5), hair, Math.sin(a) * .13, .17, -.05 + Math.cos(a) * .03, head, -.6, 0, -a * .7); }
@@ -435,14 +426,6 @@ function makeChar(def) {
     add(box(.012, .03, 1.15), glow, 0, -.05, .72, wpn).userData.noOutline = true;
     add(cone(.045, .14, 4), toon(0xe8edf5), 0, 0, 1.38, wpn, Math.PI / 2, 0, 0).scale.set(.55, 1, 1);
     tip.position.set(0, 0, 1.4); base.position.set(0, 0, .25);
-  } else if (def.weapon === 'gun') {
-    for (const W of [wpn, (() => { const w2 = pivot(armL, 0, -.6, .03); w2.rotation.x = Math.PI / 2; return w2; })()]) {
-      add(box(.07, .17, .1), dark, 0, -.06, 0, W);
-      add(box(.09, .1, .42), white, 0, .02, .17, W);
-      add(cyl(.03, .03, .2, 8), dark, 0, .02, .45, W, Math.PI / 2);
-      add(box(.02, .02, .36), glow, .05, .03, .17, W).userData.noOutline = true;
-    }
-    tip.position.set(0, .02, .55); base.position.set(0, .02, .3);
   } else {
     add(cyl(.03, .03, 1.3, 8), dark, 0, 0, .45, wpn, Math.PI / 2);
     add(box(.34, .3, .42), armor, 0, 0, 1.05, wpn);
@@ -879,8 +862,8 @@ function normalAtk(id, n) {
     { dur: .6, cancel: .44, anim: 'over', lunge: [.08, .24, 2.6], hits: [mh(.25, 125, 7, { heavy: 1, orb: 1, range: 3.6 })] },
   ][n % 4];
   if (id === 'vera') {
-    const shot = (orb, dmg = 36) => ({ dur: .24, cancel: .15, anim: 'shoot', hits: [{ t: .06, proj: { dmg, brk: 1.2, orb, speed: 42 } }] });
-    return [shot(0), shot(1), shot(0), shot(1), { dur: .42, cancel: .3, anim: 'shoot', hits: [{ t: .08, proj: { dmg: 50, brk: 2, speed: 42 } }, { t: .18, proj: { dmg: 50, brk: 2, speed: 42 } }] }][n % 5];
+    const cutAt = (anim, orb, dmg = 36) => ({ dur: .28, cancel: .15, anim, hits: [{ t: .06, proj: { dmg, brk: 1.2, orb, speed: 42 } }] });
+    return [cutAt('slashR', 0), cutAt('slashL', 1), cutAt('slashR', 0), cutAt('slashL', 1), { dur: .46, cancel: .3, anim: 'over', hits: [{ t: .08, proj: { dmg: 50, brk: 2, speed: 42, size: 1.2 } }, { t: .18, proj: { dmg: 50, brk: 2, speed: 42, size: 1.2, up: 1 } }] }][n % 5];
   }
   return [
     { dur: .55, cancel: .4, anim: 'slashR', hits: [mh(.25, 85, 4, { range: 3.4 })] },
@@ -897,9 +880,9 @@ function skillAct(id, color, lvl) {
     return { dur: .78, cancel: .62, anim: 'over', lunge: [.1, .3, 2], hits: [mh(.36, 240 * m, 14 * m, { range: 4.6, arc: 2.2, heavy: 1, fx: 'wave' })] };
   }
   if (id === 'vera') {
-    if (color === 0) { const n = big ? 7 : 5; return { dur: .45, cancel: .34, anim: 'shoot', hits: Array.from({ length: n }, (_, i) => ({ t: .1, proj: { dmg: 55 * m, brk: 2 * m, speed: 38, spread: (i - (n - 1) / 2) * .13, size: 1.1 } })) }; }
-    if (color === 1) return { dur: .45, cancel: .34, anim: 'shoot', hits: [{ t: .12, proj: { dmg: 120 * m, brk: 5 * m, speed: 34, size: 2, color: 0x9ff0ff, slow: 1.5 + lvl * 1.2 } }] };
-    return { dur: .82, cancel: .7, anim: 'aim', hits: [{ t: .5, proj: { dmg: 280 * m, brk: 12 * m, speed: 75, size: 1.8, color: 0xffe080, heavy: 1 } }], start: () => flash(P.pos.clone().setY(1.4), 0xffe080, 2, .5) };
+    if (color === 0) { const n = big ? 7 : 5; return { dur: .45, cancel: .34, anim: 'slashR', hits: Array.from({ length: n }, (_, i) => ({ t: .1, proj: { dmg: 55 * m, brk: 2 * m, speed: 38, spread: (i - (n - 1) / 2) * .13, size: 1.1 } })) }; }
+    if (color === 1) return { dur: .45, cancel: .34, anim: 'slashL', hits: [{ t: .12, proj: { dmg: 120 * m, brk: 5 * m, speed: 34, size: 2, color: 0x9ff0ff, slow: 1.5 + lvl * 1.2 } }] };
+    return { dur: .82, cancel: .7, anim: 'iai', hits: [{ t: .5, proj: { dmg: 280 * m, brk: 12 * m, speed: 75, size: 1.8, color: 0xffe080, heavy: 1, up: 1 } }], start: () => flash(P.pos.clone().setY(1.4), 0xffe080, 2, .5) };
   }
   if (color === 0) return { dur: .7, cancel: .55, anim: 'over', hits: [{ t: .34, aoe: 5.6, dmg: 130 * m, brk: 18 * m, heavy: 1, fx: 'quake' }] };
   if (color === 1) return { dur: .4, cancel: .3, anim: 'guard', hits: [{ t: .15, fn: () => {
@@ -914,9 +897,11 @@ function ultAct(id) {
       const a = rand(0, TAU), p = B.pos.clone().addScaledVector(dirOf(a), 3.2); P.pos.copy(p); P.face = angTo(p, B.pos);
       slashFx(B.pos, a + Math.PI, 4.5, 0xff4060, 2.2, rand(1, 3.5), .2); hitBoss(150, 3, { color: 0xff4060, en: 0 });
     } })), { t: 1.95, fn: () => { slashFx(B.pos, P.face, 7, 0xffffff, TAU, 2, .4); hitBoss(1100, 30, { heavy: 1, crit: .5, en: 0 }); shock(B.pos, 9, 0xff4060, .5); G.shake = .8; } }] };
-  if (id === 'vera') return { dur: 2.2, cancel: 2.2, anim: 'aim', iframe: 2.2, ult: 1,
-    hits: [{ t: .3, fn: () => pillarFx(B.pos, 3.5, 0x40b8ff, 1.8) }, ...Array.from({ length: 10 }, (_, i) => ({ t: .45 + i * .13, fn: () => { hitBoss(170, 3, { color: 0x9fe0ff, en: 0, proj: 1 }); spark(B.pos.clone().setY(rand(1, 5)), 0x9fe0ff, 6, 12, .6); } })),
-      { t: 1.9, fn: () => { hitBoss(650, 25, { heavy: 1, crit: .5, en: 0 }); shock(B.pos, 10, 0x40b8ff, .5); G.shake = .7; } }] };
+  if (id === 'vera') return { dur: 2.2, cancel: 2.2, anim: 'iai', iframe: 2.2, ult: 1,
+    hits: [{ t: .3, fn: () => pillarFx(B.pos, 3.5, 0x146a62, 1.8) }, ...Array.from({ length: 10 }, (_, i) => ({ t: .45 + i * .13, fn: () => {
+      hitBoss(170, 3, { color: 0x9ffff0, en: 0, proj: 1 }); slashFx(B.pos, rand(0, TAU), rand(4, 6), i % 2 ? 0xffffff : 0x35e0cc, 2.4, rand(.8, 4.5), .22); spark(B.pos.clone().setY(rand(1, 5)), 0x9ffff0, 5, 12, .6);
+    } })),
+      { t: 1.9, fn: () => { hitBoss(650, 25, { heavy: 1, crit: .5, en: 0 }); slashFx(B.pos, P.face, 8, 0xffffff, TAU, 2, .4); shock(B.pos, 10, 0x35e0cc, .5); G.shake = .7; } }] };
   return { dur: 1.8, cancel: 1.8, anim: 'over', iframe: 1.8, ult: 1,
     hits: [{ t: .9, aoe: 8.5, dmg: 900, brk: 40, heavy: 1, fx: 'quake' }, { t: .95, fn: () => {
       P.shield = Math.min(900, P.shield + 400);
@@ -928,7 +913,7 @@ function entryAct(id) {
   if (id === 'rin') return { dur: .45, cancel: .35, anim: 'thrust', iframe: .5, hits: [{ t: .02, fn: () => {
     const a = angTo(B.pos, P.pos) + rand(-.6, .6); P.pos.copy(B.pos).addScaledVector(dirOf(a), 3.4); P.face = angTo(P.pos, B.pos); flash(P.pos.clone().setY(1), 0xff4060, 3, .25);
   } }, mh(.18, 220, 8, { range: 3.6, arc: 3, heavy: 1 })] };
-  if (id === 'vera') return { dur: .5, cancel: .38, anim: 'shoot', iframe: .5, hits: [0, .1, .2].map(t => ({ t: .08 + t, proj: { dmg: 75, brk: 3, speed: 45, size: 1.2 } })) };
+  if (id === 'vera') return { dur: .5, cancel: .38, anim: 'slashR', iframe: .5, hits: [0, .1, .2].map(t => ({ t: .08 + t, proj: { dmg: 75, brk: 3, speed: 45, size: 1.2 } })) };
   return { dur: .75, cancel: .6, anim: 'over', iframe: .6, lunge: [.05, .4, 5], hits: [{ t: .42, aoe: 4.6, dmg: 240, brk: 18, heavy: 1, fx: 'quake' }] };
 }
 function startAct(a, lock = true) {
@@ -944,7 +929,7 @@ function tryAttack() {
   if (!canCancel()) { P.buf = 'atk'; P.bufT = .3; return; }
   if (P.act && !P.act.normal) P.combo = P.act.dodge ? P.combo : 0;
   const a = normalAtk(cur().def.id, P.combo); a.normal = true;
-  startAct(a); P.combo++; sfx(cur().def.id === 'vera' ? 'shoot' : 'swing');
+  startAct(a); P.combo++; sfx('swing');
 }
 function tryDodge() {
   if (!alive() || P.dodges <= 0 || (P.act && P.act.ult) || P.hurtT > .2) return;
@@ -1087,7 +1072,8 @@ const fitSoon = () => { viewW = -1; fitView(); [100, 300, 700].forEach(ms => set
 addEventListener('resize', fitSoon); addEventListener('orientationchange', fitSoon); document.addEventListener('fullscreenchange', fitSoon);
 
 /* ================= 玩家更新 ================= */
-const projGeo = new THREE.SphereGeometry(.13, 8, 6);
+// 劍氣：月牙形，凸面朝飛行方向
+const waveGeo = (() => { const p = [], ix = [], n = 18; for (let i = 0; i <= n; i++) { const a = (i / n - .5) * 2.5, w = .3 * Math.cos(a / 2.5 * Math.PI), x = Math.sin(a) * .8, z = Math.cos(a) * .8 - .55; p.push(x, 0, z, x * (1 - w * .5), 0, z - w); if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; })();
 function fireHit(h) {
   const a = P.act, id = cur().def.id, col = cur().def.color;
   if (h.fn) { h.fn(); return; }
@@ -1096,11 +1082,12 @@ function fireHit(h) {
     const pr = h.proj, ang = P.face + (pr.spread || 0) + (flat(P.pos, B.pos) < 30 ? 0 : 0);
     const color = pr.color || col, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false }));
     s.scale.setScalar(.9 * (pr.size || 1));
-    const core = new THREE.Mesh(projGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })); core.scale.setScalar(pr.size || 1);
+    const core = new THREE.Mesh(waveGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), .55), side: THREE.DoubleSide, transparent: true, opacity: .95, depthWrite: false, toneMapped: false })); core.scale.setScalar(pr.size || 1);
+    core.rotation.z = pr.up ? Math.PI / 2 : a.anim === 'slashL' ? -.45 : .45; // 依揮刀方向傾斜
     const obj = new THREE.Group(); obj.add(s, core);
-    obj.position.copy(P.pos).addScaledVector(fwd, .7).setY(1.35); scene.add(obj);
+    obj.position.copy(P.pos).addScaledVector(fwd, .7).setY(1.35); obj.rotation.y = ang; scene.add(obj);
     projs.push({ obj, vel: dirOf(ang).multiplyScalar(pr.speed), life: 1.2, pr, color });
-    flash(obj.position, color, 1.2, .08); sfx('shoot');
+    flash(obj.position, color, 1.2, .08); sfx('swing');
     return;
   }
   let landed = false;
@@ -1200,7 +1187,7 @@ function updatePlayer(dt) {
   else if (anim === 'over') { ra = lerp(-3, -.3, ease); la = lerp(-3, -.3, ease); lean = lerp(-.2, .35, ease); lx = .5; rx = -.4; }
   else if (anim === 'thrust') { ra = -1.57; lean = .5; lx = .7; rx = -.6; }
   else if (anim === 'spin') { ra = -1.5; raz = 1.3; spinY = P.act.t * 22; }
-  else if (anim === 'shoot' || anim === 'aim') { ra = -1.57; la = -1.4; tw = -.2; }
+  else if (anim === 'iai') { const h = P.act.hits[0].t, c = P.act.t < h ? 0 : clamp((P.act.t - h) / .12, 0, 1); ra = lerp(-.5, -1.6, c); raz = lerp(-1.1, 1.3, c); la = -.5; tw = lerp(-.8, .7, c); lean = lerp(.4, .15, c); lx = -.5; rx = .6; } // 居合：壓低蓄力後一閃
   else if (anim === 'guard') { ra = -1.2; la = -1.2; lean = -.1; }
   else if (anim === 'dodge') { lean = .7; lx = -.8; rx = .8; la = .6; ra = .6; }
   else if (anim === 'hurt') { lean = -.4; la = .4; ra = .4; }
@@ -1210,13 +1197,19 @@ function updatePlayer(dt) {
   m.armR.rotation.z = lerp(m.armR.rotation.z, raz, k);
   if (!spinY) m.torso.rotation.y = ((m.torso.rotation.y + Math.PI) % TAU + TAU) % TAU - Math.PI; // 迴旋斬結束後不要倒轉好幾圈
   m.torso.rotation.y = lerp(m.torso.rotation.y, tw + spinY, spinY ? 1 : k); m.torso.rotation.x = lerp(m.torso.rotation.x, lean, k);
+  if (m.kneeL) { // 有膝蓋與手肘的模型
+    const c = Math.cos(P.runT), run = anim === 'run', bent = anim === 'idle' ? .04 : .35;
+    m.kneeL.rotation.x = lerp(m.kneeL.rotation.x, run ? .2 + 1.2 * Math.max(0, -c) : lx > 0 ? bent : bent * 1.4, k); m.kneeR.rotation.x = lerp(m.kneeR.rotation.x, run ? .2 + 1.2 * Math.max(0, c) : rx > 0 ? bent : bent * 1.4, k);
+    m.elbowL.rotation.x = lerp(m.elbowL.rotation.x, run ? -1.1 : anim === 'idle' ? -.15 : -.7, k); m.elbowR.rotation.x = lerp(m.elbowR.rotation.x, run ? -1.1 : anim === 'guard' ? -1 : -.18, k);
+    P.drawT = P.act && !P.act.dodge ? 1.2 : (P.drawT || 0) - dt; m.setDrawn(P.drawT > 0 && (!run || P.drawT > .9)); // 打完一會兒收刀
+  }
   m.g.position.y = anim === 'run' ? Math.abs(sw) * .08 : 0;
   m.g.visible = true;
   if (P.act && P.act.dodge && P.act.t > .12 && !P.act.ghost2) { P.act.ghost2 = true; ghost(m, 0x9fe7ff); }
   const sway = Math.sin(G.t * 7), spd = moving || (P.act && (P.act.dodge || P.act.lunge)) ? 1 : 0;
-  m.tails.forEach((t, i) => { t.rotation.x = lerp(t.rotation.x, t.userData.base + spd * .55 + sway * (.06 + spd * .1) * (i % 2 ? 1 : -1), Math.min(1, dt * 8)); });
+  m.tails.forEach((t, i) => { const q = t.userData.k || 1; t.rotation.x = lerp(t.rotation.x, t.userData.base + (spd * .55 + sway * (.06 + spd * .1) * (i % 2 ? 1 : -1)) * q, Math.min(1, dt * 8)); });
   m.head.rotation.x = anim === 'idle' ? Math.sin(G.t * 2) * .03 : 0;
-  updateTrail(m, !!(P.act && !P.act.dodge && cur().def.weapon !== 'gun' && /slash|over|spin|thrust/.test(P.act.anim)));
+  updateTrail(m, !!(P.act && !P.act.dodge && /slash|over|spin|thrust|iai/.test(P.act.anim)));
 }
 
 /* ================= 鏡頭 ================= */
@@ -1355,9 +1348,10 @@ function titleShowcase(now) {
     const br = Math.sin(t * 2 + i);
     m.torso.rotation.set(.03 * br, 0, 0); m.head.rotation.set(.04 * br, Math.sin(t * .7 + i) * .15, 0);
     m.legL.rotation.set(0, 0, 0); m.legR.rotation.set(0, 0, 0);
-    const pose = [[-.25, .1, -.5], [-.35, -.3, .25], [-.4, -.2, .2]][i];
-    m.armR.rotation.set(pose[0] + br * .03, 0, pose[2]); m.armL.rotation.set(pose[1] + br * .03, 0, i === 1 ? -.25 : 0);
-    m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.5 + k) * .08);
+    const pose = [[-.25, .1, -.5], [0, 0, 0], [-.4, -.2, .2]][i];
+    m.armR.rotation.set(pose[0] + br * .03, 0, pose[2]); m.armL.rotation.set(pose[1] + br * .03, 0, 0);
+    m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.5 + k) * .08 * (tl.userData.k || 1));
+    if (m.kneeL) { m.setDrawn(false); m.kneeL.rotation.x = m.kneeR.rotation.x = 0; m.elbowL.rotation.x = m.elbowR.rotation.x = -.12; }
   });
 }
 
