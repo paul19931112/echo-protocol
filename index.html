@@ -163,6 +163,14 @@ body.touch #toast{font-size:26px}
   #title{justify-content:flex-start;padding-top:14px;overflow-y:auto}
 }
 #rotate{z-index:30}
+/* ---------- 大招演出 ---------- */
+#skip{position:fixed;right:calc(22px + env(safe-area-inset-right));top:calc(7vh + 12px);z-index:9;display:none;padding:8px 18px;font-size:14px;letter-spacing:2px;color:#fff;background:rgba(10,16,28,.6);border:1px solid #fff6;cursor:pointer}
+body.cine #skip{display:block}
+#lb1,#lb2{position:fixed;left:0;right:0;height:7vh;background:#000;z-index:4;pointer-events:none;transition:transform .2s}
+#lb1{top:0;transform:translateY(-100%)}#lb2{bottom:0;transform:translateY(100%)}
+body.cine #lb1,body.cine #lb2{transform:none}
+body.cine #hud>*:not(#cutin):not(#toast),body.cine #touch,body.cine #matrix{visibility:hidden}
+body.cine #cutin{top:auto;bottom:12vh;height:74px;font-size:34px}
 </style>
 </head>
 <body>
@@ -171,6 +179,7 @@ body.touch #toast{font-size:26px}
 <div id="hurt"></div>
 <div id="dmg"></div>
 
+<div id="lb1"></div><div id="lb2"></div><div id="skip">跳過 ▶▶</div>
 <div id="hud" class="hidden">
   <div id="timer">0:00.0<small>戰鬥時間</small></div>
   <div id="bossbar">
@@ -199,10 +208,10 @@ body.touch #toast{font-size:26px}
 <div id="title" class="screen">
   <h1>殘響行動</h1>
   <h2>ECHO PROTOCOL · 試玩版</h2>
-  <p>地表被「蝕化」機械吞沒。你的三人小隊要擊破守衛中樞的巨型機兵。</p>
+  <p>地表被「蝕化」機械吞沒。你的三人小隊要擊破守衛中樞的巨型機甲熊。</p>
   <div class="squad">
     <div style="--c:#ff4060"><b>凜</b>緋刃 · 突擊型<br>高速連斬</div>
-    <div style="--c:#35d8c6"><b>薇拉</b>霜刃 · 劍氣型<br>遠程劍氣、冰凍減速</div>
+    <div style="--c:#40b8ff"><b>薇拉</b>蒼星 · 射擊型<br>遠程雙槍、冰凍減速</div>
     <div style="--c:#ffc23d"><b>鋼</b>金壁 · 重裝型<br>破防、護盾補血</div>
   </div>
   <div class="ctrl">
@@ -210,7 +219,7 @@ body.touch #toast{font-size:26px}
     <b>J / 滑鼠左鍵</b><span>普通攻擊，按住自動連段；打中會產生「訊號球」</span>
     <b>1 / 2 / 3</b><span>消耗紅 / 藍 / 黃球放技能，相鄰同色越多（最多 3 顆）越強；也可直接點球</span>
     <b>K / 空白 / 右鍵</b><span>閃避（3 格）。<span style="color:#9fe7ff">在紅色預警填滿的瞬間閃避 → 子彈時間</span></span>
-    <b>R</b><span>能量滿時放終結技</span>
+    <b>R</b><span>能量滿時放終結技（演出中再按 R 可跳過）</span>
     <b>Q / E</b><span>切換隊友，登場時附帶登場攻擊（冷卻 4 秒）</span>
   </div>
   <div class="tctrl">左半邊拖曳＝移動　攻＝普攻(按住連段)　閃＝閃避<br>點下方訊號球＝放技能（同色 3 連最強）　R＝終結技　⇄／點隊員＝換人<br><span style="color:#9fe7ff">紅色預警填滿瞬間按「閃」→ 子彈時間</span></div>
@@ -239,7 +248,12 @@ body.touch #toast{font-size:26px}
 </div>
 
 <script src="js/three.min.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/rin.js"></script>
 <script src="js/vera.js"></script>
+<script src="js/gou.js"></script>
+<script src="js/bear.js"></script>
+<script src="js/ult.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
