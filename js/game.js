@@ -321,8 +321,8 @@ function updateTrail(m, active) {
   tr.mesh.geometry.attributes.position.needsUpdate = true; tr.mesh.geometry.attributes.color.needsUpdate = true;
 }
 function ghost(m, color) {
-  const c = m.g.clone(true), mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  c.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; if (o.userData.outline) o.visible = false; } });
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), c = m.snapshot ? m.snapshot(mat) : m.g.clone(true);
+  if (!m.snapshot) c.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; if (o.userData.outline) o.visible = false; } });
   c.visible = true; c.material = mat;
   addFx(c, .32, f => { mat.opacity = f * .45; });
 }
