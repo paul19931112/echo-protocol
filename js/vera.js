@@ -5,6 +5,11 @@ function makeVera(def) {
   const R = K.rig(def, { scale: 1.05, hip: 1, torso: 1.16, head: .515, legX: .066, thigh: .39, armX: .128, armY: .298, upper: .22, spread: .3 });
   R.tails = [R.tail(R.head, 0, .1, -.1, .05, .8)]; // 只當動作來源，實際馬尾是模型的骨頭
   const C = glbChar(VERA_MODEL, R, { scale: 1.12, line: .0022, mat: [{ color: 0xd2d2d8 }, { color: 0xbcb6ba }] });
+  /* ---------- 臉：原模型的寫實五官已在轉檔時拿掉，換成和其他角色同一套的動漫臉 ---------- */
+  const HB = C.bones.Head, FK = .79; HB.scale.setScalar(1.1); let hy = 0; for (let b = HB; b && b.isBone; b = b.parent) hy += b.position.y;
+  const face = K.faceMat({ skin: '#ffe3d8', iris: ['#1d2f74', '#2f62c4', '#5da8f2', '#b5ecff'], rim: '#1c2a5c', pupil: '#101b45', lash: '#2a2236', brow: '#8d8199', tilt: .04, browTilt: 5 });
+  const skin = tm(0xe2beaf), headG = group(HB, 0, 1.575 - hy + .038 * FK, .002); headG.scale.setScalar(FK); K.headMesh(bag(headG), face, skin, 1, false, .76);
+
   /* ---------- 雙槍：局部 +z 為槍口、+y 為上，握在手掌裡 ---------- */
   const guns = [], tips = [];
   [['R', -1], ['L', 1]].forEach(([k, s]) => {
@@ -16,5 +21,5 @@ function makeVera(def) {
     for (const x of [-1, 1]) { put(b, box(.003, .012, .022, .001), orange, { x: x * .0185, y: .04, z: .03, line: 0 }); for (const z of [.105, .12]) put(b, box(.003, .01, .006, .001), orange, { x: x * .0185, y: .012, z, rx: .5, line: 0 }); put(b, box(.003, .006, .07, .001), glow, { x: x * .0185, y: .025, z: .08, line: 0 }); }
     const t = new THREE.Object3D(); t.position.set(0, .03, .2); W.add(t); guns.push(W); tips.push(t);
   });
-  return R.done({ tip: tips[1], base: guns[1], tips, snapshot: mat => C.snapshot(mat, guns), char: C, setDrawn: on => { C.gripTo = on ? 1 : 0; guns.forEach(w => w.visible = on); } });
+  return R.done({ tip: tips[1], base: guns[1], tips, snapshot: mat => C.snapshot(mat, [...guns, headG]), char: C, setDrawn: on => { C.gripTo = on ? 1 : 0; guns.forEach(w => w.visible = on); } });
 }

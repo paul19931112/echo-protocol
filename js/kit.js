@@ -1,6 +1,6 @@
 /* 模型共用工具：斷面放樣、髮束、網格合併、描邊、臉部貼圖與人形骨架。要在各角色檔與 game.js 之前載入；
    函式在建立模型時才會用到 game.js 的共用工具（THREE、V3、TAU、toon、canvasTex…）。 */
-function modelKit(TH = .0075) {
+function modelKit(TH = .005) {
   const PI = Math.PI;
   /* ---------- 幾何工具 ---------- */
   function build(rows, cols, at, uvAt) { // at(i,j) → [x,y,z]，i 繞一圈、j 往上
@@ -39,14 +39,14 @@ function modelKit(TH = .0075) {
   function put(b, g, mat, o = {}) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const M = new THREE.Matrix4().compose(new V3(o.x || 0, o.y || 0, o.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new V3(o.sx || 1, o.sy || 1, o.sz || 1));
-    g.applyMatrix4(M); if (!b.m.has(mat)) b.m.set(mat, []); b.m.get(mat).push({ g, line: o.line !== 0 });
+    g.applyMatrix4(M); if (!b.m.has(mat)) b.m.set(mat, []); b.m.get(mat).push({ g, line: o.line !== 0, light: o.light });
   }
   function finish() {
     const join = (list, push) => {
       const P_ = [], N_ = [], U_ = [];
       for (const it of list) {
         const g = it.g.index ? it.g.toNonIndexed() : it.g, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
-        for (let i = 0; i < p.count; i++) { P_.push(p.getX(i) + n.getX(i) * push, p.getY(i) + n.getY(i) * push, p.getZ(i) + n.getZ(i) * push); N_.push(n.getX(i), n.getY(i), n.getZ(i)); U_.push(t.getX(i), t.getY(i)); }
+        for (let i = 0; i < p.count; i++) { P_.push(p.getX(i) + n.getX(i) * push, p.getY(i) + n.getY(i) * push, p.getZ(i) + n.getZ(i) * push); if (it.light && !push) N_.push(...it.light(p.getX(i), p.getY(i), p.getZ(i))); else N_.push(n.getX(i), n.getY(i), n.getZ(i)); U_.push(t.getX(i), t.getY(i)); }
       }
       const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(U_, 2)); return r;
     };
@@ -66,33 +66,60 @@ function modelKit(TH = .0075) {
   const tm = (c, o) => { const m = toon(c, o); m.color.convertSRGBToLinear(); return m; };
   const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
 
-  /* 臉：x ±.12、y -.14~.10。o = { skin, shade, iris:[上,中,下,底], rim, pupil, lash, brow, browTilt, browW, mouth, sx, sy, male, stubble } */
+  /* 臉：x ±.12、y -.14~.10。五官座標照設定圖量（1 單位 = .00056），眼睛局部座標 +x 為外眼角、+y 往下。
+     o = { skin, blush, iris:[上,中,下,底], rim, pupil, lash, brow, crease, mouth, sx, sy, tilt, browTilt, browW, male } */
   function faceTexture(o) {
-    const FX = x => (x / .24 + .5) * 512, FY = y => (1 - (y + .14) / .24) * 512;
-    return tx(512, 512, g => {
-      g.fillStyle = o.skin; g.fillRect(0, 0, 512, 512);
-      const sh = g.createLinearGradient(0, FY(.03), 0, FY(-.02)); sh.addColorStop(0, o.shade || 'rgba(190,120,125,.55)'); sh.addColorStop(1, 'rgba(230,160,150,0)'); g.fillStyle = sh; g.fillRect(0, 0, 512, FY(-.02)); // 瀏海陰影
+    const S = 1024, U = .00056 / .24 * S, FX = x => (x / .24 + .5) * S, FY = y => (1 - (y + .14) / .24) * S;
+    return tx(S, S, g => {
+      g.fillStyle = o.skin; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
+      const sh = g.createLinearGradient(0, FY(.012), 0, FY(-.026)); sh.addColorStop(0, o.shade || 'rgba(205,130,135,.5)'); sh.addColorStop(1, 'rgba(225,150,150,0)'); g.fillStyle = sh; g.fillRect(0, 0, S, FY(-.026)); // 瀏海落在額頭的影子
       for (const s of [-1, 1]) {
-        const cx = FX(s * .047), cy = FY(-.038), L = (x, y) => [cx + s * x, cy + y]; g.save(); g.translate(cx, cy); g.scale(o.sx || 1.13, o.sy || 1.13); g.translate(-cx, -cy);
-        if (!o.male) { g.fillStyle = 'rgba(255,120,120,.22)'; g.beginPath(); g.ellipse(cx + s * 14, cy + 62, 34, 13, 0, 0, TAU); g.fill(); }
-        g.save(); g.beginPath(); g.moveTo(...L(-46, 6)); g.quadraticCurveTo(...L(-22, -46), ...L(14, -44)); g.quadraticCurveTo(...L(44, -38), ...L(52, -14)); g.quadraticCurveTo(...L(46, 36), ...L(8, 43)); g.quadraticCurveTo(...L(-28, 42), ...L(-46, 6)); g.closePath(); g.fillStyle = '#fffafa'; g.fill(); g.clip();
-        const gr = g.createLinearGradient(0, cy - 44, 0, cy + 44); gr.addColorStop(0, o.iris[0]); gr.addColorStop(.4, o.iris[1]); gr.addColorStop(.78, o.iris[2]); gr.addColorStop(1, o.iris[3]);
-        g.fillStyle = gr; g.beginPath(); g.ellipse(cx + s * 3, cy, o.male ? 28 : 31, 43, 0, 0, TAU); g.fill(); g.strokeStyle = o.rim; g.lineWidth = 4; g.stroke();
-        g.fillStyle = o.pupil; g.beginPath(); g.ellipse(cx + s * 3, cy - 2, 11, 18, 0, 0, TAU); g.fill();
-        g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(cx - 11, cy - 19, 9, 12, .3, 0, TAU); g.fill(); g.beginPath(); g.arc(cx + 15, cy + 19, 5, 0, TAU); g.fill();
-        g.fillStyle = 'rgba(40,10,30,.35)'; g.fillRect(cx - 70, cy - 50, 140, 17); g.restore();
-        g.fillStyle = o.lash; g.beginPath(); g.moveTo(...L(-50, 8)); g.quadraticCurveTo(...L(-24, -56), ...L(16, -54)); g.quadraticCurveTo(...L(46, -48), ...L(o.male ? 62 : 72, -30)); g.quadraticCurveTo(...L(60, -22), ...L(56, -6)); g.quadraticCurveTo(...L(44, -36), ...L(14, -39)); g.quadraticCurveTo(...L(-20, -40), ...L(-50, 8)); g.fill();
-        g.strokeStyle = o.under || '#7a3a44'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(...L(-14, 45)); g.quadraticCurveTo(...L(22, 46), ...L(42, 24)); g.stroke();
-        const bt = o.browTilt || 0; g.strokeStyle = o.brow; g.lineWidth = o.browW || 7; g.beginPath(); g.moveTo(...L(-38, -66 + bt)); g.quadraticCurveTo(...L(4, -84), ...L(50, -72 - bt * .4)); g.stroke(); g.restore();
+        const at = (x, y) => { g.setTransform(s * U, 0, 0, U, FX(s * x), FY(y)); };
+        if (!o.male) { at(.056, -.066); g.scale(1, .5); const r = g.createRadialGradient(0, 0, 0, 0, 0, 42); r.addColorStop(0, o.blush || 'rgba(255,120,120,.3)'); r.addColorStop(1, 'rgba(255,120,120,0)'); g.fillStyle = r; g.fillRect(-50, -50, 100, 100); }
+        at(o.ex || .0465, -.038); g.rotate(-(o.tilt || 0)); g.scale(o.sx || 1.06, o.sy || 1.12);
+        // 眼白
+        const white = () => { g.beginPath(); g.moveTo(-39, 11); g.bezierCurveTo(-34, -12, -14, -29, 6, -28); g.bezierCurveTo(28, -27, 43, -14, 46, -5); g.bezierCurveTo(42, 14, 28, 27, 4, 28); g.bezierCurveTo(-14, 28, -30, 22, -39, 11); g.closePath(); };
+        g.save(); white(); g.fillStyle = '#fbf7f8'; g.fill(); g.clip();
+        // 虹膜：上深下亮、外圈深色、底部月牙反光
+        const gr = g.createLinearGradient(0, -32, 0, 32); gr.addColorStop(0, o.iris[0]); gr.addColorStop(.42, o.iris[1]); gr.addColorStop(.75, o.iris[2]); gr.addColorStop(1, o.iris[3]);
+        g.fillStyle = gr; g.beginPath(); g.ellipse(1, 0, 25, 32, 0, 0, TAU); g.fill(); g.strokeStyle = o.rim; g.lineWidth = 3.4; g.stroke();
+        g.fillStyle = o.iris[3]; g.globalAlpha = .75; g.beginPath(); g.ellipse(1, 17, 15, 9, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = o.pupil; g.beginPath(); g.ellipse(1, -2, 9, 13, 0, 0, TAU); g.fill();
+        const top = g.createLinearGradient(0, -30, 0, -8); top.addColorStop(0, 'rgba(40,15,45,.6)'); top.addColorStop(1, 'rgba(40,15,45,0)'); g.fillStyle = top; g.fillRect(-50, -34, 110, 28); g.restore();
+        // 高光固定在同一側，兩眼才像同一個光源
+        g.fillStyle = '#fff'; g.beginPath(); g.ellipse(1 - s * 10, -12, 6.5, 8, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(1 + s * 11, 13, 3.4, 4, 0, 0, TAU); g.fill();
+        // 上睫毛：內細外粗，外眼角往上翹
+        g.fillStyle = o.lash; g.beginPath(); g.moveTo(-45, 15); g.bezierCurveTo(-39, -14, -18, -37, 6, -37); g.bezierCurveTo(30, -37, 44, -28, o.male ? 56 : 64, o.male ? -20 : -27); g.bezierCurveTo(57, -17, 53, -10, 48, 3); g.bezierCurveTo(42, -12, 26, -24, 6, -25); g.bezierCurveTo(-14, -25, -31, -10, -45, 15); g.fill();
+        if (!o.male) { g.beginPath(); g.moveTo(47, -12); g.quadraticCurveTo(58, -11, 66, -15); g.quadraticCurveTo(60, -4, 48, -1); g.fill(); }
+        g.strokeStyle = o.crease || 'rgba(150,80,85,.75)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-26, -37); g.quadraticCurveTo(4, -52, 42, -39); g.stroke();
+        g.strokeStyle = o.under || 'rgba(110,50,60,.8)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(6, 30); g.quadraticCurveTo(30, 28, 44, 6); g.stroke();
+        // 眉毛：兩端收尖
+        const bt = o.browTilt || 0, bw = o.browW || 4; g.fillStyle = o.brow; g.beginPath(); g.moveTo(-36, -60 + bt); g.quadraticCurveTo(6, -74 - bw + bt * .2, 52, -62 - bt * .5); g.quadraticCurveTo(6, -70 + bw + bt * .2, -36, -60 + bt); g.fill();
       }
-      g.fillStyle = '#e2a392'; g.beginPath(); g.ellipse(256, FY(-.074), 4, 7, 0, 0, TAU); g.fill();
-      const mw = o.male ? 24 : 20; g.strokeStyle = o.mouth || '#9c4a52'; g.lineWidth = 5; g.beginPath(); g.moveTo(256 - mw, FY(-.1)); g.quadraticCurveTo(256, FY(-.1) + (o.smile === undefined ? 5 : o.smile), 256 + mw, FY(-.1)); g.stroke();
+      g.setTransform(U, 0, 0, U, FX(0), FY(-.074)); g.fillStyle = 'rgba(205,120,110,.6)'; g.beginPath(); g.moveTo(-1, -9); g.quadraticCurveTo(6, 0, 1, 8); g.quadraticCurveTo(-3, 3, -1, -9); g.fill();
+      g.setTransform(U, 0, 0, U, FX(0), FY(-.101)); const w = o.male ? 24 : 17, sm = o.smile === undefined ? 4 : o.smile; g.strokeStyle = o.mouth || '#a3505a'; g.lineWidth = 2.8; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * .4, sm, 0, sm * .6); g.quadraticCurveTo(w * .4, sm, w, 0); g.stroke();
+      g.strokeStyle = 'rgba(205,120,110,.45)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-6, 11); g.lineTo(6, 11); g.stroke();
     });
   }
-  const HEAD = [[-.135, .004, .004, 0, .064], [-.132, .018, .018, 0, .06], [-.12, .037, .039, 0, .05], [-.1, .058, .062, 0, .034], [-.075, .077, .084, 0, .017], [-.045, .089, .098, 0, .005], [-.01, .096, .104], [.04, .097, .106, 0, -.002], [.09, .085, .094, 0, -.004], [.13, .055, .062, 0, -.005], [.148, .002, .002, 0, -.005]];
-  function headMesh(b, face, skin, jaw = 1) {
-    put(b, loft(HEAD.map(r => r[0] < -.04 ? [r[0], r[1] * jaw, r[2], r[3], r[4]] : r), { seg: 36, uv: (u, v, p) => [p[0] / .24 + .5, (p[1] + .14) / .24], mod: (a, v) => 1 + (Math.abs(a) < .12 && v > .28 && v < .42 ? .05 : 0) }), face);
-    for (const s of [-1, 1]) put(b, sph(.016, 10, 8), skin, { x: s * .098, y: -.035, z: -.005, sx: .5, sy: 1.5 });
+  // 臉專用材質：兩階柔和明暗，不要像衣服那樣切出硬邊
+  let soft = null;
+  function faceMat(o) {
+    if (!soft) { const d = new Uint8Array(64 * 4); for (let i = 0; i < 64; i++) { const t = clamp((i / 63 - .42) / .2, 0, 1), v = Math.round(132 + 60 * t * t * (3 - 2 * t)); d.set([v, v, v, 255], i * 4); } soft = new THREE.DataTexture(d, 64, 1, THREE.RGBAFormat); soft.minFilter = soft.magFilter = THREE.LinearFilter; soft.generateMipmaps = false; soft.needsUpdate = true; }
+    return tm(0xd2c9c8, { map: faceTexture(o), emissive: 0x1c0d0a, gradientMap: soft });
+  }
+  // 頭型各高度：[y, 半寬, 前緣 z, 後緣 z]，下巴收尖、臉頰圓、眼窩略凹
+  const HEAD = [[-.135, .003, .076, .062], [-.131, .016, .083, .042], [-.122, .031, .088, .014], [-.11, .046, .092, -.012], [-.094, .061, .095, -.038], [-.075, .0745, .0975, -.067], [-.055, .0845, .099, -.085], [-.035, .0905, .099, -.097], [-.012, .094, .101, -.104], [.015, .0965, .104, -.107], [.045, .0965, .1035, -.108], [.075, .09, .096, -.102], [.105, .075, .078, -.085], [.13, .052, .054, -.062], [.143, .026, .024, -.035], [.148, .002, -.003, -.007]];
+  function headMesh(b, face, skin, jaw = 1, ears = true, top = 1) { // top < 1：頭頂壓低，塞進既有的頭髮裡
+    const N = 34, c = new THREE.CatmullRomCurve3(HEAD.map(r => new V3(r[0], r[1], r[2]))), c2 = new THREE.CatmullRomCurve3(HEAD.map(r => new V3(r[0], r[3], 0)));
+    const R = []; for (let j = 0; j < N; j++) { const p = c.getPoint(j / (N - 1)), q = c2.getPoint(j / (N - 1)); R.push([p.x * (p.x > 0 ? top : 1), p.y * (p.x > .03 ? 1 - (1 - top) * .35 : 1) * (p.x < -.04 ? 1 + (jaw - 1) * Math.min(1, (-.04 - p.x) / .04) : 1), p.z, q.y]); }
+    const g = build(N, 44, (u, j) => {
+      const r = R[j], a = -PI + TAU * u, m = (r[2] + r[3]) / 2, h = (r[2] - r[3]) / 2, k = Math.cos(a), x = Math.sin(a) * r[1];
+      const nose = .011 * Math.exp(-Math.pow(x / .0085, 2) - Math.pow((r[0] + .071) / (r[0] > -.071 ? .016 : .007), 2));
+      return [x, r[0], m + Math.sign(k) * Math.pow(Math.abs(k), k > 0 ? .88 : 1) * h + (k > 0 ? nose : 0)];
+    }, (u, v, p) => [p[0] / .24 + .5, (p[1] + .14) / .24]);
+    // 臉的受光法線改用平滑的蛋形，避免鼻子嘴巴附近出現破碎陰影（描邊仍用真正的法線）
+    put(b, g, face, { light: (x, y, z) => { const l = Math.hypot(x / .097, .35, (z + .02) / .12); return [x / .097 / l, .35 / l, (z + .02) / .12 / l]; } });
+    if (ears) for (const s of [-1, 1]) put(b, sph(.016, 12, 9), skin, { x: s * .094, y: -.042, z: -.008, sx: .5, sy: 1.5 });
   }
   /* 人形骨架：腿（含膝）、軀幹、頭、手臂（含肘）。d 為各關節高度 */
   function rig(def, d) {
@@ -111,5 +138,5 @@ function modelKit(TH = .0075) {
     };
     return { g, root, tail, hip, torso, head, legs, knees, arms, spreads, elbows, done };
   }
-  return { PI, build, smooth, loft, strand, bag, put, finish, box, group, tx, poly, path, tm, cyl, sph, faceTexture, headMesh, rig };
+  return { PI, build, smooth, loft, strand, bag, put, finish, box, group, tx, poly, path, tm, cyl, sph, faceTexture, faceMat, headMesh, rig };
 }

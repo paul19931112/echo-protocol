@@ -1,9 +1,9 @@
 /* 鋼：依使用者提供的「HEAVY HAMMER WARRIOR」設定圖製作（全程式產生，不讀圖檔）。正面為 +z。要在 kit.js 之後、game.js 之前載入。 */
 function makeGou(def) {
-  const K = modelKit(.0085), { PI, loft, strand, bag, put, box, group, tx, poly, path, tm, cyl } = K;
+  const K = modelKit(.0055), { PI, loft, strand, bag, put, box, group, tx, poly, path, tm, cyl } = K;
   /* ---------- 貼圖 ---------- */
   const YE = '#eeb02c';
-  const faceT = K.faceTexture({ skin: '#f7cdb2', shade: 'rgba(150,90,80,.5)', iris: ['#4a2408', '#8a4c10', '#d08a24', '#f5c766'], rim: '#4a2810', pupil: '#2c1406', lash: '#1b1518', brow: '#1f1a1e', browTilt: 18, browW: 13, male: true, sx: 1, sy: .8, under: '#8a5040', mouth: '#8a4438', smile: -2 });
+  const face = K.faceMat({ skin: '#f9d3ba', shade: 'rgba(170,100,85,.45)', iris: ['#4a2408', '#8a4c10', '#d08a24', '#f5c766'], rim: '#4a2810', pupil: '#2c1406', lash: '#1b1518', brow: '#231c20', tilt: .07, browTilt: 12, browW: 8, male: true, sx: 1.04, sy: .84, under: 'rgba(120,65,50,.7)', mouth: '#8a4438', smile: 3 });
   const shirtT = tx(512, 256, g => {
     g.fillStyle = '#26272c'; g.fillRect(0, 0, 512, 256); g.fillStyle = 'rgba(80,84,96,.35)'; for (let i = 0; i < 22; i++) g.fillRect(i * 24, 0, 2, 256);
     for (const s of [-1, 1]) { path(g, '#3a3d46', 5, [[256 + s * 4, 60], [256 + s * 50, 92], [256 + s * 74, 60]]); path(g, '#3a3d46', 4, [[256 + s * 40, 130], [256 + s * 30, 240]]); } path(g, '#3a3d46', 4, [[256, 60], [256, 240]]); for (const y of [140, 175, 208]) path(g, '#34363e', 4, [[222, y], [290, y]]);
@@ -18,12 +18,12 @@ function makeGou(def) {
   const pantT = tx(128, 128, g => { g.fillStyle = '#34353a'; g.fillRect(0, 0, 128, 128); g.fillStyle = YE; g.fillRect(93, 0, 7, 128); g.fillStyle = '#26272b'; g.fillRect(20, 0, 3, 128); g.fillRect(62, 0, 3, 128); });
   const hairT = tx(256, 256, g => {
     const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2c272b'); gr.addColorStop(.6, '#231f23'); gr.addColorStop(1, '#3a3033'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 34; i++) { g.fillStyle = i % 2 ? 'rgba(10,8,10,.4)' : 'rgba(120,100,95,.2)'; g.fillRect((i * 41) % 256, 0, 2 + i % 3, 256); }
-    g.fillStyle = '#6b5a52'; g.beginPath(); g.moveTo(0, 96); for (let i = 0; i <= 12; i++) g.lineTo(i * 21.4, 90 - (i % 2 ? 8 : 0)); for (let i = 12; i >= 0; i--) g.lineTo(i * 21.4, 99 + (i % 2 ? 14 : 0)); g.fill();
+    for (let i = 0; i < 34; i++) { g.fillStyle = i % 2 ? 'rgba(10,8,10,.4)' : 'rgba(120,100,95,.12)'; g.fillRect((i * 41) % 256, 0, 2 + i % 3, 256); }
+g.fillStyle = '#574a46'; for (let i = 0; i < 8; i++) { const x = i * 32, h = 7 + i * 5 % 4 * 2; g.beginPath(); g.moveTo(x, 94); g.lineTo(x + 8, 94 - h); g.lineTo(x + 15, 92); g.lineTo(x + 23, 94 - h * .7); g.lineTo(x + 30, 94); g.lineTo(x + 22, 94 + h); g.lineTo(x + 14, 98); g.lineTo(x + 7, 94 + h * 1.3); g.fill(); }
   });
   const hazT = tx(128, 64, g => { g.fillStyle = '#eaa925'; g.fillRect(0, 0, 128, 64); for (let i = 0; i < 4; i++) poly(g, '#cf3a2a', [[14 + i * 26, 48], [26 + i * 26, 48], [38 + i * 26, 16], [26 + i * 26, 16]]); g.strokeStyle = '#8a5f12'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 60); });
   /* ---------- 材質 ---------- */
-  const skin = tm(0xdcae92, { emissive: 0x1a0c06 }), face = tm(0xdfd6d2, { map: faceT, emissive: 0x1a0c06 }), shirt = tm(0xf0f0f0, { map: shirtT }), jack = tm(0xe4e0da, { map: jackT }), slv = tm(0xe4e0da, { map: sleeveT }), pant = tm(0xffffff, { map: pantT }), hair = tm(0xffffff, { map: hairT }), haz = tm(0xe8e4de, { map: hazT });
+  const skin = tm(0xdcae92, { emissive: 0x1a0c06 }), shirt = tm(0xf0f0f0, { map: shirtT }), jack = tm(0xe4e0da, { map: jackT }), slv = tm(0xe4e0da, { map: sleeveT }), pant = tm(0xffffff, { map: pantT }), hair = tm(0xffffff, { map: hairT }), haz = tm(0xe8e4de, { map: hazT });
   const yellow = tm(0xd89c22), yelD = tm(0xb37a14), black = tm(0x27282d), cloth = tm(0x34353a), brown = tm(0x58473c), brownD = tm(0x40332b), steel = tm(0x8b9099), gun = tm(0x5b5f68), grey = tm(0xb4b7be), lin = tm(0x9c9ea6, { side: THREE.DoubleSide }), red = tm(0xc32e36), teal = tm(0x1fa79c), sock = tm(0x3a2a2a), glow = glowMat(def.color);
   /* ---------- 骨架 ---------- */
   const R = K.rig(def, { scale: 1.06, hip: 1.04, torso: 1.16, head: .6, legX: .095, thigh: .43, armX: .192, armY: .37, upper: .25, spread: .24 }), { tail, torso, head } = R;
@@ -90,7 +90,8 @@ function makeGou(def) {
   head.scale.setScalar(1.17); const hb = bag(head); K.headMesh(hb, face, skin, 1.09);
   put(hb, loft([[-.07, .075, .07, 0, -.04], [-.03, .104, .104, 0, -.014], [.02, .11, .116, 0, -.007], [.062, .11, .116, 0, -.007]], { a0: 1.35, a1: TAU - 1.35, seg: 24 }), hair); put(hb, loft([[.055, .11, .116, 0, -.007], [.1, .104, .11, 0, -.008], [.14, .078, .084, 0, -.009], [.16, .046, .05, 0, -.01], [.168, .002, .002, 0, -.01]], { seg: 28 }), hair);
   const amber = tm(0xd89a2e);
-  for (let i = 0; i < 8; i++) { const a = (i - 3.5) * .27, r = .124, x = Math.sin(a), z = Math.cos(a), e = [-.03, -.045, -.01, -.035, -.012, -.04, -.03, -.045][i], dx = [.014, -.014, .018, -.016, .018, -.016, .016, -.012][i]; put(hb, strand([[x * .03 - .01, .165, z * .03], [x * .088, .145, z * .1], [x * r, .07, z * r * 1.04], [x * r + dx, e, z * r * 1.02]], t => t < .3 ? .014 + t * .05 : .029 * (1 - Math.pow((t - .3) / .7, 1.9) * .97), .01), i === 5 ? amber : hair); }
+  for (let i = 0; i < 8; i++) { const a = (i - 3.5) * .27, r = .124, x = Math.sin(a), z = Math.cos(a), e = [-.03, -.045, -.01, -.035, -.012, -.04, -.03, -.045][i], dx = [.014, -.014, .018, -.016, .018, -.016, .016, -.012][i]; put(hb, strand([[x * .03 - .01, .165, z * .03], [x * .088, .145, z * .1], [x * r, .07, z * r * 1.04], [x * r + dx, e, z * r * 1.02]], t => t < .3 ? .014 + t * .05 : .029 * (1 - Math.pow((t - .3) / .7, 1.9) * .97), .01), hair); }
+  put(hb, strand([[.05, .15, .075], [.082, .11, .09], [.104, .04, .083], [.1, -.012, .092]], t => .009 * (1 - Math.pow(t, 3) * .95), .007), amber);
   for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { // 往外翹的髮束
     const a = .95 + (i + (k % 2) * .5) * (TAU - 1.9) / 8.5, x = Math.sin(a), z = Math.cos(a), y0 = [.14, .1, .04][k], r = [.07, .105, .112][k], o = [.06, .055, .035][k] + (i % 2) * .018, dy = [.035, -.03, -.085][k];
     put(hb, strand([[x * r * .75, y0 + .015, z * r * .75 - .008], [x * (r + o * .45), y0 + .008, z * (r + o * .45) - .008], [x * (r + o), y0 + dy, z * (r + o) - .008]], t => .03 * (1 - Math.pow(t, 1.7) * .97), .012, [x * .6, .7, z * .6], 6, 7), hair);

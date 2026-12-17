@@ -141,7 +141,6 @@ function cineVera(C) {
   for (const t of [.2, .4]) on(t, () => spark(P.pos.clone().setY(.3), 0x9fe0ff, 14, 7, .4, .8));
   on(.55, () => { m.tips[1].getWorldPosition(V_); flash(V_, 0x80d0ff, 1.8, .2); bladeLine(V_.clone(), V_.clone().setY(24), .05, 0x1a70c0, .5); sfx('shoot'); });
   on(.8, () => { C.pose = { ra: -.75, raz: .25, er: -2.05, la: -.2, laz: -.1, el: -.2, lean: 0, hx: .02, hy: -.08, aim: 1, wind: .3, sp: 60 }; sfxTone(1500); });
-  on(1.12, () => { m.head.getWorldPosition(V_); V_.addScaledVector(C.f, .22).addScaledVector(C.s, .05); V_.y -= .04; flash(V_, 0x1a5a98, .09, .4); });
   on(1.3, () => { C.pose = { ra: -1.5, la: -1.5, raz: -.08, laz: .08, er: -.05, el: -.05, lx: -.45, rx: .5, kl: .3, kr: .15, lean: .06, aim: 1, wind: .6, sp: 30 }; sky.visible = tgt.visible = true; sfx('tele'); });
   on(1.45, () => m.tips.forEach(t => { t.getWorldPosition(V_); flash(V_, 0xffffff, 1.4, .12); bladeLine(V_.clone(), Q(-1.2, 0, 2.6), .05, BL, .25); }));
   on(1.6, () => { beamO.visible = beamI.visible = true; bossPoseSet('nova'); burst(Q(0, 0, 1), 5, BL, .5); shock(B0, 9, BL, .6); G.shake = .9; sfx('boom'); sfx('ult'); });

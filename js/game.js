@@ -1101,6 +1101,7 @@ function frame(now) {
   updateDmgNums(MODE === 'pause' ? 0 : .016);
   // 漂浮粒子
   const da = dust.geometry.attributes.position.array; for (let i = 1; i < da.length; i += 3) { da[i] += .01; if (da[i] > 25) da[i] = 0; } dust.geometry.attributes.position.needsUpdate = true;
+  if (MODE !== 'title') titleLight.intensity = 0;
   if (MODE === 'title') { titleShowcase(now); if (B) { B.poseTarget || bossPoseSet('idle'); poseBoss(.016, .016, false, false); bossM.g.position.set(0, 0, -6); } }
   else if (CINE) cineCamera(MODE === 'play' ? rdt : 0); else if (MODE !== 'pause') updateCamera(Math.max(rdt, .016));
   edge.material.color.setHSL(.55 + (B && B.phase === 2 ? .45 : 0), 1, .55 + Math.sin(now / 400) * .08);
@@ -1156,14 +1157,16 @@ $('btnQ').onclick = () => { HQ = !HQ; localStorage.setItem('echo-q', HQ ? 'hi' :
 refreshQ();
 
 /* ================= 標題畫面角色展示 ================= */
-const SHOW_POS = [new V3(-1.25, 0, 12.2), new V3(0, 0, 11.6), new V3(1.3, 0, 12.3)];
+const SHOW_POS = [new V3(-.95, 0, 12.1), new V3(0, 0, 11.75), new V3(.98, 0, 12.1)], titleLight = new THREE.PointLight(0xfff0e6, 0, 9, 1.5);
+titleLight.position.set(-.8, 2.1, 15.2); scene.add(titleLight);
 function titleShowcase(now) {
   const t = now / 1000, aspect = innerWidth / innerHeight;
-  const camP = new V3(-2.1 + Math.sin(t * .3) * .15, 1.3, 17.6), look = new V3(-2.1, 1.05, 11.5);
+  const cx = 1.95 - Math.tan(25 * Math.PI / 180) * 3.4 * aspect, camP = new V3(cx + Math.sin(t * .3) * .08, 1.35, 15.4), look = new V3(cx, 1.16, 12); // 靠近一點，臉才看得清楚；人物固定在畫面右側
+  titleLight.intensity = .4;
   camera.position.copy(camP); camera.lookAt(look);
   if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
   models.forEach((m, i) => {
-    const p = SHOW_POS[i]; m.g.visible = true; m.g.position.set(p.x + (aspect < 1.5 ? .2 : .35), 0, p.z);
+    const p = SHOW_POS[i]; m.g.visible = true; m.g.position.set(p.x + .35, 0, p.z);
     m.g.rotation.set(0, angTo(m.g.position, camP) + (i - 1) * .25, 0);
     const br = Math.sin(t * 2 + i);
     m.torso.rotation.set(.03 * br, 0, 0); m.head.rotation.set(.04 * br, Math.sin(t * .7 + i) * .15, 0);

@@ -1,10 +1,10 @@
 /* 凜：依使用者提供的角色設定圖製作的 3D 模型（全程式產生，不讀圖檔）
    正面為 +z；設定圖正面圖的右側 = +x。要在 kit.js 之後、game.js 之前載入。 */
 function makeRin(def) {
-  const { PI, loft, strand, bag, put, finish, box, group, tx, poly, path, tm, cyl, faceTexture } = modelKit();
+  const { PI, loft, strand, bag, put, finish, box, group, tx, poly, path, tm, cyl, faceMat, headMesh } = modelKit();
   /* ---------- 貼圖 ---------- */
   const SKIN = '#ffdccb', NAVY = '#292b38', RED = '#d23444', TEAL = '#2fbfae';
-  const faceT = faceTexture({ skin: SKIN, iris: ['#4a0614', '#930c22', '#d81f36', '#f0686e'], rim: '#5a0a18', pupil: '#3a0410', lash: '#1d1420', brow: '#3a3344' });
+  const face = faceMat({ skin: SKIN, iris: ['#4a0614', '#930c22', '#d81f36', '#f0686e'], rim: '#5a0a18', pupil: '#3a0410', lash: '#1d1420', brow: '#3a3344', tilt: .05, browTilt: 4 });
   // 身體正面／背面：x ±.13、y -.06~.40
   const BX = x => (x / .26 + .5) * 512, BY = y => (1 - (y + .06) / .46) * 512;
   const bodyPaint = front => g => {
@@ -20,10 +20,10 @@ function makeRin(def) {
       for (const s of [-1, 1]) { poly(g, '#1f212c', [[BX(s * .04), 0], [BX(s * .13), 0], [BX(s * .115), BY(.33)], [BX(0), BY(.262)], [BX(0), BY(.285)]]); for (const d of [0, .011]) path(g, '#e8ecf4', 5, [[BX(s * (.125 - d)), 0], [BX(s * (.106 - d)), BY(.336)], [BX(s * .006), BY(.272 + d)]]); }
     } else { g.fillStyle = '#1f212c'; g.fillRect(0, 0, 512, BY(.27)); for (const y of [.283, .295]) { g.fillStyle = '#e8ecf4'; g.fillRect(0, BY(y), 512, 5); } }
   };
-  const hairT = (band, w, hi) => tx(256, 256, g => { // 髮絲紋＋鋸齒狀高光
-    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2d2d38'); gr.addColorStop(.6, '#23232c'); gr.addColorStop(1, '#2f2f3f'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 40; i++) { g.fillStyle = i % 2 ? 'rgba(10,10,20,.35)' : 'rgba(98,98,118,.16)'; g.fillRect((i * 37) % 256, 0, 2 + i % 3, 256); }
-    g.fillStyle = hi; g.beginPath(); g.moveTo(0, band); for (let i = 0; i <= 16; i++) g.lineTo(i * 16, band - w * .5 - (i % 2 ? w * .5 : 0)); for (let i = 16; i >= 0; i--) g.lineTo(i * 16, band + w * .3 + (i % 2 ? w : 0)); g.fill();
+  const hairT = (band, w, hi) => tx(512, 256, g => { // 髮絲紋＋斷續的鋸齒高光
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2b2c38'); gr.addColorStop(.6, '#252631'); gr.addColorStop(1, '#3a374a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 30; i++) { g.fillStyle = i % 2 ? 'rgba(12,12,22,.3)' : 'rgba(110,112,140,.13)'; g.fillRect((i * 97) % 512, 0, 2 + i % 4, 256); }
+    g.fillStyle = hi; for (let i = 0; i < 16; i++) { const x = i * 32, h = w * (.6 + (i * 7 % 5) * .22), y = band + (i % 3 - 1) * w * .25; if (i % 8 === 5) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y - h * .7); g.lineTo(x + 17, y - h * .2); g.lineTo(x + 25, y - h * .8); g.lineTo(x + 33, y); g.lineTo(x + 24, y + h * .9); g.lineTo(x + 17, y + h * .35); g.lineTo(x + 8, y + h); g.fill(); }
   });
   const skirtT = tx(512, 128, g => {
     g.fillStyle = '#2a2d3d'; g.fillRect(0, 0, 512, 128); const n = 20, w = 512 / n;
@@ -43,7 +43,7 @@ function makeRin(def) {
 
   /* ---------- 材質 ---------- */
   const DS = THREE.DoubleSide;
-  const skin = tm(0xe2beaf, { emissive: 0x1c0d0a }), face = tm(0xe2dcdc, { map: faceT, emissive: 0x1c0d0a }), bodyF = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(true)) }), bodyB = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(false)) });
+  const skin = tm(0xe2beaf, { emissive: 0x1c0d0a }), bodyF = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(true)) }), bodyB = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(false)) });
   const hairTop = tm(0xffffff, { map: hairT(118, 18, '#5d6074') }), hairLong = tm(0xffffff, { map: hairT(80, 6, '#3d3f50') });
   const navy = tm(0x292b38), skirtM = tm(0xffffff, { map: skirtT, side: DS }), stock = tm(0xffffff, { map: stockT });
   const coat = tm(0xd4d6dc, { map: coatT }), white = tm(0xcbcdd3), lining = tm(0xa9abb2, { side: THREE.BackSide }), tailM = tm(0xd4d6dc, { map: tailT });
@@ -103,7 +103,7 @@ function makeRin(def) {
   for (const s of [-1, 1]) put(to, strand([[s * .01, .264, .1], [s * .05, .292, .082], [s * .088, .33, .03]], t => .013 - t * .004, .005, [0, .3, 1]), red);
 
   /* ---------- 白色外套（敞開、立領）---------- */
-  const co = bag(torso), cr = [[.085, .138, .112, 0, -.008], [.15, .14, .115, 0, -.008], [.22, .145, .116, 0, -.006], [.29, .146, .11, 0, -.004], [.335, .128, .1, 0, -.004], [.365, .112, .092, 0, -.004], [.395, .134, .108, 0, -.01], [.42, .162, .128, 0, -.014]];
+  const co = bag(torso), cr = [[.085, .138, .112, 0, -.008], [.15, .14, .115, 0, -.008], [.22, .145, .116, 0, -.006], [.29, .146, .11, 0, -.004], [.335, .128, .1, 0, -.004], [.365, .112, .092, 0, -.004], [.39, .12, .1, 0, -.012], [.408, .134, .112, 0, -.016]];
   put(co, loft(cr, { a0: 1.08, a1: TAU - 1.08, seg: 40 }), coat); put(co, loft(cr, { a0: 1.08, a1: TAU - 1.08, seg: 40 }), lining, { line: 0 });
   for (const s of [-1, 1]) { // 前襟滾邊
     const a = s * 1.08, pt = r => [Math.sin(a) * r[1], r[0], Math.cos(a) * r[2] + r[4]]; put(co, strand(cr.slice().reverse().map(pt), () => .01, .006, [s * .6, 0, .8], 8, 16), white);
@@ -131,13 +131,11 @@ function makeRin(def) {
 
   /* ---------- 頭與頭髮 ---------- */
   head.scale.setScalar(1.16); const hb = bag(head);
-  const hr = [[-.135, .004, .004, 0, .064], [-.132, .018, .018, 0, .06], [-.12, .037, .039, 0, .05], [-.1, .058, .062, 0, .034], [-.075, .077, .084, 0, .017], [-.045, .089, .098, 0, .005], [-.01, .096, .104], [.04, .097, .106, 0, -.002], [.09, .085, .094, 0, -.004], [.13, .055, .062, 0, -.005], [.148, .002, .002, 0, -.005]];
-  put(hb, loft(hr, { seg: 36, uv: (u, v, p) => [p[0] / .24 + .5, (p[1] + .14) / .24], mod: (a, v) => 1 + (Math.abs(a) < .12 && v > .28 && v < .42 ? .05 : 0) }), face);
-  for (const s of [-1, 1]) put(hb, new THREE.SphereGeometry(.016, 10, 8), skin, { x: s * .098, y: -.035, z: -.005, sx: .5, sy: 1.5 });
+  headMesh(hb, face, skin);
   const cap = [[.06, .112, .118, 0, -.006], [.1, .104, .11, 0, -.007], [.135, .08, .086, 0, -.008], [.156, .05, .054, 0, -.008], [.166, .002, .002, 0, -.008]];
   put(hb, loft(cap, { seg: 32 }), hairTop); put(hb, loft([[-.11, .098, .098, 0, -.018], [-.04, .108, .112, 0, -.01], [.02, .112, .118, 0, -.006], [.062, .112, .118, 0, -.006]], { a0: 1.0, a1: TAU - 1.0, seg: 26 }), hairLong);
   // 瀏海：厚重齊瀏海，中央略分
-  for (let i = 0; i < 9; i++) { const a = (i - 4) * .235, r = .123, e = [-.004, .002, -.012, -.004, -.016, -.006, -.014, .0, -.006][i] - Math.abs(i - 4) * .0035, x = Math.sin(a), z = Math.cos(a); put(hb, strand([[x * .02, .158, z * .03], [x * .085, .13, z * .094], [x * r * .97, .07, z * r], [x * r * 1.0, e, z * r * 1.02]], t => t < .25 ? .012 + t * .05 : t > .88 ? .022 - (t - .88) * .09 : .0245, .008), hairTop); }
+  for (let i = 0; i < 11; i++) { const a = (i - 5) * .2, r = i % 2 ? .1195 : .1225, e = [-.02, -.004, .004, .0, .006, -.006, .003, .006, -.002, .002, -.022][i], x = Math.sin(a), z = Math.cos(a), k = (i % 2 ? 1 : -1) * .004; put(hb, strand([[x * .02, .158, z * .03], [x * .085, .13, z * .094], [x * r * .97, .07, z * r], [x * r + k, e, z * r * 1.01]], t => t < .25 ? .01 + t * .05 : t > .66 ? .0225 - Math.pow((t - .66) / .34, 2.2) * .0155 : .0225, .007, 0, 8, 16), hairTop); }
   // 臉側短髮與胸前長髮
   for (const s of [-1, 1]) {
     put(hb, strand([[s * .06, .13, .05], [s * .11, .07, .04], [s * .114, -.02, .042], [s * .103, -.095, .052]], t => .017 * (1 - Math.pow(t, 4) * .9), .009), hairTop);
