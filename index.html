@@ -138,6 +138,7 @@ button:hover{filter:brightness(1.2)}
 #showR h4{font-size:12px;letter-spacing:3px;color:#8fb6e0;font-weight:normal;margin-top:6px}
 #show button{font-size:15px;letter-spacing:2px;padding:9px 18px;min-height:44px;background:rgba(14,22,38,.85);border-left:4px solid #3d4c70;box-shadow:none;transform:none;text-align:left}
 #show button.on{border-left-color:var(--c,#3aa0ff);background:rgba(40,60,96,.92)}
+#showSkins{display:flex;flex-direction:column;gap:8px}
 #showMain,#showDye{display:flex;flex-direction:column;gap:8px}#showMain.hidden,#showDye.hidden,#btnDye.hidden{display:none}
 #show #btnDye,#show #dyeDone{border-left-color:#8a62e0;background:linear-gradient(90deg,#5a3fa8,#3b2f78);text-align:center}
 #dyeRegs{display:grid;grid-template-columns:1fr 1fr;gap:6px}#show #dyeRegs button{display:flex;align-items:center;gap:7px;padding:4px 8px;font-size:13px;letter-spacing:0;min-height:38px;white-space:nowrap}
@@ -145,10 +146,11 @@ button:hover{filter:brightness(1.2)}
 #dyePal{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}#show #dyePal button{padding:0;min-height:0;aspect-ratio:1;border:1px solid #cfe0ff66;border-radius:5px}#show #dyePal button.on{outline:2px solid #fff;outline-offset:1px}
 #dyeFree{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#dbe8ff;background:rgba(14,22,38,.85);padding:4px 10px;min-height:42px;cursor:pointer}#dyePick{width:74px;height:32px;border:0;background:none;padding:0;cursor:pointer}
 #show .row{display:flex;gap:8px}#show .row button{flex:1 1 auto;white-space:nowrap;letter-spacing:1px;padding:8px 6px;text-align:center;font-size:13px}
+#showTeam.hidden{display:none}#showTeam{margin-bottom:4px}
 #showBack{position:absolute;left:calc(28px + env(safe-area-inset-left));top:20px}
 #showTip{position:absolute;bottom:14px;left:0;right:0;font-size:12px!important;color:#8fa3bd!important}
 #btnShow{background:linear-gradient(90deg,#5a3fa8,#8a62e0);box-shadow:0 0 18px #8a62e066}
-@media (max-height:520px){#showL,#showR{gap:6px}#showR{width:190px}#showR h3{font-size:24px}#showR p{margin-bottom:0;font-size:11px}#showR h4{margin-top:2px}#show button{padding:6px 12px;font-size:13px;min-height:40px}#showBack{top:12px}#showMain,#showDye{gap:5px}#show.dye #showTitle,#show.dye h4{display:none}#show.dye #showName{font-size:18px;margin:0 0 4px}#show.dye .row button,#show #dyeDone{min-height:36px;padding-top:4px;padding-bottom:4px}#show #dyeRegs button{min-height:32px;padding:2px 6px}#dyeFree{min-height:36px}#dyePick{height:28px}#showTip{bottom:6px}}
+@media (max-height:520px){#showL,#showR{gap:6px}#showR{width:190px}#showR h3{font-size:24px}#showR p{margin-bottom:0;font-size:11px}#showR h4{margin-top:2px}#show button{padding:6px 12px;font-size:13px;min-height:40px}#showBack{top:12px}#showSkins{display:grid;grid-template-columns:1fr 1fr;gap:5px}#show #showSkins button{padding:6px 7px;letter-spacing:0;white-space:nowrap}#showMain,#showDye{gap:5px}#show.dye #showTitle,#show.dye h4{display:none}#show.dye #showName{font-size:18px;margin:0 0 4px}#show.dye .row button,#show #dyeDone{min-height:36px;padding-top:4px;padding-bottom:4px}#show #dyeRegs button{min-height:32px;padding:2px 6px}#dyeFree{min-height:36px}#dyePick{height:28px}#showTip{bottom:6px}}
 /* ---------- 觸控 ---------- */
 #touch{position:fixed;inset:0;pointer-events:none;z-index:5}
 #stickZone{position:absolute;left:0;bottom:0;width:45%;height:75%;pointer-events:auto}
@@ -193,6 +195,12 @@ body.cine #skip{display:block}
 body.cine #lb1,body.cine #lb2{transform:none}
 body.cine #hud>*:not(#cutin):not(#toast),body.cine #touch,body.cine #matrix{visibility:hidden}
 body.cine #cutin{top:auto;bottom:12vh;height:74px;font-size:34px}
+#show #teamRow button{flex:1 1 0;padding:8px 2px}
+@media (max-height:520px){
+  #showR{top:6px;transform:none;max-height:calc(100% - 12px);overflow-y:auto;gap:6px;scrollbar-width:none;touch-action:pan-y}#showR::-webkit-scrollbar{display:none}
+  #showR h3{display:inline;font-size:20px;letter-spacing:3px;margin-right:8px}#showR p{margin:0;font-size:11px}#showR h4{margin-top:0;font-size:11px}
+  #showMain,#showSkins{gap:5px}#show #showR button{min-height:36px;padding:5px 8px;font-size:13px}#show #teamRow button{padding:4px 2px}#showTeam{margin:0}
+}
 </style>
 </head>
 <body>
@@ -231,11 +239,7 @@ body.cine #cutin{top:auto;bottom:12vh;height:74px;font-size:34px}
   <h1>殘響行動</h1>
   <h2>ECHO PROTOCOL · 試玩版</h2>
   <p>地表被「蝕化」機械吞沒。你的三人小隊要擊破守衛中樞的巨型機甲熊。</p>
-  <div class="squad">
-    <div style="--c:#ff4060"><b>凜</b>緋刃 · 突擊型<br>高速連斬</div>
-    <div style="--c:#40b8ff"><b>薇拉</b>蒼星 · 射擊型<br>遠程雙槍、冰凍減速</div>
-    <div style="--c:#ffc23d"><b>鋼</b>金壁 · 重裝型<br>破防、護盾補血</div>
-  </div>
+  <div class="squad" id="squad"></div>
   <div class="ctrl">
     <b>WASD</b><span>移動（鏡頭自動鎖定 Boss）</span>
     <b>J / 滑鼠左鍵</b><span>普通攻擊，按住自動連段；打中會產生「訊號球」</span>
@@ -253,7 +257,7 @@ body.cine #cutin{top:auto;bottom:12vh;height:74px;font-size:34px}
 <div id="show" class="screen hidden">
   <button id="showBack">◀ 返回</button>
   <div id="showL"></div>
-  <div id="showR"><h3 id="showName"></h3><p id="showTitle"></p><div id="showMain"><h4>服裝（會帶進戰鬥）</h4><div id="showSkins" style="display:flex;flex-direction:column;gap:8px"></div><button id="btnDye">染色</button><h4>動作</h4><div class="row" id="showPose"><button data-p="0">站姿</button><button data-p="1">持武器</button><button data-p="2">戰鬥</button></div></div>
+  <div id="showR"><h3 id="showName"></h3><p id="showTitle"></p><div id="showTeam" class="hidden"><h4>加入隊伍，換下：</h4><div class="row" id="teamRow"></div></div><div id="showMain"><div class="row" id="showTabs"></div><div id="showSkins"></div><button id="btnDye">染色</button><h4>動作</h4><div class="row" id="showPose"><button data-p="0">站姿</button><button data-p="1">持武器</button><button data-p="2">戰鬥</button></div></div>
     <div id="showDye" class="hidden"><h4>染哪裡</h4><div id="dyeRegs"></div><h4>顏色</h4><div id="dyePal"></div><label id="dyeFree">自選顏色<input type="color" id="dyePick"></label><div class="row"><button id="dyeOne">還原這區</button><button id="dyeAll">全部還原</button></div><button id="dyeDone">完成</button></div></div>
   <p id="showTip">拖曳旋轉　滾輪或雙指縮放　點兩下還原</p>
 </div>
@@ -278,18 +282,22 @@ body.cine #cutin{top:auto;bottom:12vh;height:74px;font-size:34px}
 </div>
 
 <script src="js/three.min.js"></script>
-<script src="js/kit.js?v=20261228c"></script>
-<script src="js/glbchar.js?v=20261228c"></script>
-<script src="js/rin_model.js?v=20261228c"></script>
-<script src="js/rin_sailor.js?v=20261228c"></script>
-<script src="js/rin.js?v=20261228c"></script>
-<script src="js/vera_model.js?v=20261228c"></script>
-<script src="js/vera_miko.js?v=20261228c"></script>
-<script src="js/vera.js?v=20261228c"></script>
-<script src="js/gou_model.js?v=20261228c"></script>
-<script src="js/gou.js?v=20261228c"></script>
-<script src="js/bear.js?v=20261228c"></script>
-<script src="js/ult.js?v=20261228c"></script>
-<script src="js/game.js?v=20261228c"></script>
+<script src="js/kit.js?v=20261228n"></script>
+<script src="js/parts.js?v=20261228n"></script>
+<script src="js/gear.js?v=20261228n"></script>
+<script src="js/glbchar.js?v=20261228n"></script>
+<script src="js/rin_model.js?v=20261228n"></script>
+<script src="js/rin_sailor.js?v=20261228n"></script>
+<script src="js/rin.js?v=20261228n"></script>
+<script src="js/vera_model.js?v=20261228n"></script>
+<script src="js/vera_miko.js?v=20261228n"></script>
+<script src="js/vera.js?v=20261228n"></script>
+<script src="js/gou_model.js?v=20261228n"></script>
+<script src="js/gou.js?v=20261228n"></script>
+<script src="js/bear.js?v=20261228n"></script>
+<script src="js/casino_model.js?v=20261228n"></script>
+<script src="js/casino.js?v=20261228n"></script>
+<script src="js/ult.js?v=20261228n"></script>
+<script src="js/game.js?v=20261228n"></script>
 </body>
 </html>
