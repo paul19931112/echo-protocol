@@ -8,7 +8,7 @@ function glbChar(data, R, o = {}) {
   bones.forEach((b, i) => { rest.push(b.position.clone()); if (par[i] >= 0) { bones[par[i]].add(b); rest[i].add(rest[par[i]]); } else root.add(b); });
   const skel = new THREE.Skeleton(bones, rest.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
   /* ---------- 網格 ---------- */
-  const meshes = [], lines = [];
+  const meshes = [], lines = [], A = { root, bones: B, grip: 0, gripTo: 0, twist: .72, last: 0, dyeMats: {} };
   data.prims.forEach((p, n) => {
     const g = new THREE.BufferGeometry(), F = (a, k, norm) => new THREE.BufferAttribute(a, k, norm), pos = dec(p.p, Float32Array), n8 = dec(p.nr, Int8Array), nr = new Float32Array(n8.length);
     for (let i = 0; i < n8.length; i++) nr[i] = n8[i] / 127;
@@ -23,19 +23,19 @@ function glbChar(data, R, o = {}) {
       }
     }
     const im = new Image(), t = new THREE.Texture(im); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; im.src = p.map;
-    const mat = nprMat(0xffffff, Object.assign({ kind: 'sheet', map: t, skinning: true, vertexColors: !!p.c, side: THREE.DoubleSide }, o.mat && o.mat[n])); mat.color.convertSRGBToLinear();
+    const dy = p.dye ? dyeKit(p.dye) : null; if (dy) A.dyeKit = dy;
+    const mat = nprMat(0xffffff, Object.assign({ kind: 'sheet', dye: dy, map: t, skinning: true, vertexColors: !!p.c, side: THREE.DoubleSide }, o.mat && o.mat[n])); mat.color.convertSRGBToLinear();
     const add = (geo, m) => { const s = new THREE.SkinnedMesh(geo, m); s.frustumCulled = false; root.add(s); s.bind(skel, new THREE.Matrix4()); return s; };
     const m = add(g, mat); m.castShadow = true; meshes.push(m);
     if (o.line) { // 描邊：同一份資料，位置沿法線往外推
       const q = new Float32Array(pos.length); for (let i = 0; i < q.length; i++) q[i] = pos[i] + nr[i] * (n ? o.line2 || o.line : o.line);
-      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); const e = add(l, new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0x4c4450).convertSRGBToLinear(), side: THREE.BackSide, skinning: true })); e.userData.outline = true; lines.push(e);
+      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); const lm = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0x4c4450).convertSRGBToLinear(), side: THREE.BackSide, skinning: true }); if (dy) { lm.onBeforeCompile = dy.patch; lm.customProgramCacheKey = () => 'line-dye'; } const e = add(l, lm); e.userData.outline = true; lines.push(e);
     }
   });
   /* ---------- 動作轉換：模型骨頭靜止時都沒有旋轉，所以「世界旋轉 = 關節旋轉 × 對齊」 ---------- */
   const DOWN = new V3(0, -1, 0), Y = new V3(0, 1, 0), X = new V3(1, 0, 0), align = n => new Q().setFromUnitVectors(B[n].position.clone().normalize(), DOWN), ID = new Q(), W = bones.map(() => new Q()), t1 = new Q(), t2 = new Q(), hair = [0, 0, 0];
   const S = [['R', -1], ['L', 1]].map(([k, s], n) => ({ k, s, n, up: align('LowerArm.' + k), lo: align('Hand.' + k), leg: align('LowerLeg.' + k), shin: align('Foot.' + k), curl: new V3(.66, 0, -s * .75), thigh: B['LowerLeg.' + k].position.length(), calf: B['Foot.' + k].position.length() }));
   const ix = {}; bones.forEach((b, i) => ix[b.name] = i); const set = (n, q) => W[ix[n]].copy(q);
-  const A = { root, bones: B, grip: 0, gripTo: 0, twist: .72, last: 0 };
   /* ---------- 握持：先決定武器在哪、朝哪，再用反向運動學讓手去握（不是武器黏在前臂上） ----------
      A.hold({ L:[位置,方向,上方], R:[…]|'two', hip:[轉,傾,側移] }, 速度)；座標以兩肩中點為原點、跟著胸口轉。傳 null 回到原本的關節動作。 */
   A.grips = null; A.spec = null; A.rate = 9; A.hold = (spec, rate = 9) => { A.spec = spec; A.rate = rate; };
@@ -104,5 +104,7 @@ function glbChar(data, R, o = {}) {
   };
   // 腳要踩在哪：zL/zR 為兩腳前後位置、h 為重心下沉量，回傳各關節角度（腿長固定，兩腳都踩在地上）
   A.legs = (zL, zR, h) => S.map((a, i) => { const z = i ? zR : zL, H = a.thigh + a.calf - h, D = Math.min(Math.hypot(z, H), (a.thigh + a.calf) * .9995), al = Math.acos((a.thigh * a.thigh + D * D - a.calf * a.calf) / (2 * a.thigh * D)), be = Math.PI - Math.acos((a.thigh * a.thigh + a.calf * a.calf - D * D) / (2 * a.thigh * a.calf)); return [-(Math.atan2(z, H) + al), be]; });
+  // 染色：idx = 貼圖分區（可為 null），key = 立體配件的材質群；hex 為 null 時還原
+  A.dye = (idx, key, hex) => { if (A.dyeKit && idx !== null) A.dyeKit.set(idx, hex); for (const m of A.dyeMats[key] || []) { if (!m.userData.c0) m.userData.c0 = m.color.clone(); if (hex) m.color.set(hex).convertSRGBToLinear().multiplyScalar(.75); else m.color.copy(m.userData.c0); } };
   A.meshes = meshes; A.lines = lines; return A;
 }

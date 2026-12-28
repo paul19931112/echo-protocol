@@ -305,9 +305,18 @@ function texReady(m) {
   m.g.traverse(o => { for (const t of [].concat(o.material || [])) if (t.map && !(t.map.image && (t.map.image.width || t.map.image.videoWidth))) ok = false; });
   return m.texOK = ok;
 }
+/* ---- 染色：每套衣服的分區 [代號, 名稱, 貼圖分區, 原色]；選好的顏色記在瀏覽器裡 ---- */
+const DYES = {
+  'rin/sailor': [['top', '上衣', 0, '#faf9fc'], ['collar', '領子袖口', 1, '#262c4e'], ['skirt', '裙子', 3, '#262c4e'], ['scarf', '領巾', null, '#d42c3c'], ['sock', '襪子', 2, '#2c2a34']],
+  'vera/miko': [['kosode', '白衣', 0, '#faf9fc'], ['hakama', '袴裙', 1, '#b8202c'], ['cord', '結與繩飾', 2, '#d42c3c']]
+};
+let dyeSave = {}; try { dyeSave = JSON.parse(localStorage.getItem('echo-dye')) || {}; } catch (e) { dyeSave = {}; }
+const dyeOf = (key, r) => { const h = dyeSave[key] && dyeSave[key][r]; return /^#[0-9a-f]{6}$/i.test(h || '') ? h : null; };
+function applyDye(m, key) { for (const [r, , idx] of DYES[key] || []) m.char.dye(idx, r, dyeOf(key, r)); }
+function setDye(key, r, hex) { const d = dyeSave[key] || (dyeSave[key] = {}); if (hex) d[r] = hex; else delete d[r]; localStorage.setItem('echo-dye', JSON.stringify(dyeSave)); if (wardrobe[key]) applyDye(wardrobe[key], key); }
 function dress(i, skin) {
   const def = CHARS[i], key = def.id + '/' + skin, old = models && models[i]; localStorage.setItem('echo-skin-' + def.id, skin);
-  const m = wardrobe[key] || (wardrobe[key] = makeChar(def, skin)); m.skin = skin; if (old && old !== m) { old.g.visible = false; old.trail.pts.length = 0; old.trail.mesh.visible = false; } return m;
+  const m = wardrobe[key] || (wardrobe[key] = makeChar(def, skin)); m.skin = skin; applyDye(m, key); if (old && old !== m) { old.g.visible = false; old.trail.pts.length = 0; old.trail.mesh.visible = false; } return m;
 }
 
 /* ---- 武器拖尾與殘影 ---- */
@@ -1208,18 +1217,29 @@ const STAND = { // 站姿：重心放在一條腿上，另一腿微彎，不要�
   vera: { hip: [-.06, .055, -.016], legs: [-.01, .1, .012], lz: .04, rz: -.03, ar: -.02, er: -.3, al: .05, el: -.22, hz: .04 },
   gou: { hip: [0, 0, 0], legs: [.03, -.03, .004], lz: -.07, rz: .07, ar: .02, er: -.3, al: .02, el: -.3 }
 };
-function openShow() { SHOW.on = true; SHOW.yaw = SHOW.vyaw = SHOW.zoom = SHOW.z = 0; $('title').classList.add('hidden'); $('show').classList.remove('hidden'); fillShow(); }
+function openShow() { SHOW.on = true; SHOW.dye = false; SHOW.yaw = SHOW.vyaw = SHOW.zoom = SHOW.z = 0; $('title').classList.add('hidden'); $('show').classList.remove('hidden'); fillShow(); }
 function closeShow() { SHOW.on = false; models.forEach(m => { m.char.hold(null, 60); m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0; m.head.rotation.z = 0; }); SHOW.ptr.clear(); bossM.g.visible = true; models.forEach(m => m.setDrawn(false)); $('show').classList.add('hidden'); $('title').classList.remove('hidden'); }
+const DYE_PAL = ['#faf9fc', '#b9bcc8', '#5d606e', '#1f1f27', '#d42c3c', '#f08a9c', '#f2b8c6', '#e8762c', '#f0c040', '#f3e6c4', '#5fae5a', '#1f6b52', '#58c4c8', '#3a78d8', '#262c4e', '#7c4fc0'];
 function fillShow() {
   const c = CHARS[SHOW.i], cur = skinOf(c.id); $('show').style.setProperty('--c', c.css); $('showName').textContent = c.name; $('showTitle').textContent = c.title;
   const list = (el, items, on, act) => { el.innerHTML = ''; items.forEach((t, k) => { const b = document.createElement('button'); b.textContent = t; b.className = on(k) ? 'on' : ''; b.onclick = () => { act(k); fillShow(); }; el.appendChild(b); }); };
   list($('showL'), CHARS.map(x => x.name), k => k === SHOW.i, k => { if (k !== SHOW.i) { SHOW.i = k; SHOW.yaw = 0; } });
   list($('showSkins'), SKINS[c.id].map(x => x[1]), k => SKINS[c.id][k][0] === cur, k => { models[SHOW.i] = dress(SHOW.i, SKINS[c.id][k][0]); });
+  const key = c.id + '/' + cur, reg = DYES[key]; if (!reg) SHOW.dye = false;
+  $('show').classList.toggle('dye', !!SHOW.dye); $('btnDye').classList.toggle('hidden', !reg); $('showMain').classList.toggle('hidden', !!SHOW.dye); $('showDye').classList.toggle('hidden', !SHOW.dye);
+  if (SHOW.dye) {
+    if (!reg.some(r => r[0] === SHOW.reg)) SHOW.reg = reg[0][0]; const R = reg.find(r => r[0] === SHOW.reg), now = dyeOf(key, R[0]) || R[3], box = $('dyeRegs'), pal = $('dyePal'); box.innerHTML = pal.innerHTML = '';
+    for (const r of reg) { const b = document.createElement('button'), i = document.createElement('i'); i.style.background = dyeOf(key, r[0]) || r[3]; b.append(i, r[1]); b.className = r === R ? 'on' : ''; b.onclick = () => { SHOW.reg = r[0]; fillShow(); }; box.appendChild(b); }
+    for (const h of DYE_PAL) { const b = document.createElement('button'); b.style.background = h; b.title = h; b.setAttribute('aria-label', '顏色 ' + h); b.className = h === now ? 'on' : ''; b.onclick = () => { setDye(key, R[0], h); fillShow(); }; pal.appendChild(b); }
+    $('dyePick').value = now; $('dyePick').oninput = e => { setDye(key, R[0], e.target.value); [...box.children][reg.indexOf(R)].firstChild.style.background = e.target.value; [...pal.children].forEach(b => b.className = ''); };
+    $('dyeOne').onclick = () => { setDye(key, R[0], null); fillShow(); }; $('dyeAll').onclick = () => { reg.forEach(r => setDye(key, r[0], null)); fillShow(); };
+  }
+  $('btnDye').onclick = () => { SHOW.dye = true; fillShow(); }; $('dyeDone').onclick = () => { SHOW.dye = false; fillShow(); };
   [...$('showPose').children].forEach((b, k) => { b.className = k === SHOW.pose ? 'on' : ''; b.onclick = () => { SHOW.pose = k; fillShow(); }; });
 }
 {
   const el = $('show'), dist = () => { const [a, b] = [...SHOW.ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, end = e => { SHOW.ptr.delete(e.pointerId); };
-  el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; SHOW.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { el.setPointerCapture(e.pointerId); } catch (_) {} if (SHOW.ptr.size === 2) SHOW.pinch = dist(); const t = performance.now(); if (SHOW.ptr.size === 1) { if (t - SHOW.tap < 300) { SHOW.yaw = SHOW.vyaw = SHOW.zoom = 0; } SHOW.tap = t; } });
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button,input,label,#showR')) return; SHOW.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { el.setPointerCapture(e.pointerId); } catch (_) {} if (SHOW.ptr.size === 2) SHOW.pinch = dist(); const t = performance.now(); if (SHOW.ptr.size === 1) { if (t - SHOW.tap < 300) { SHOW.yaw = SHOW.vyaw = SHOW.zoom = 0; } SHOW.tap = t; } });
   el.addEventListener('pointermove', e => { const p = SHOW.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY; if (SHOW.ptr.size === 1) { SHOW.yaw += dx * .01; SHOW.vyaw = clamp(dx * .01, -.09, .09); if (Math.abs(dx) > 3) SHOW.tap = 0; } else if (SHOW.ptr.size === 2) { const d = dist(); SHOW.zoom = clamp(SHOW.zoom + (d - SHOW.pinch) * .005, 0, 1); SHOW.pinch = d; } });
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('wheel', e => { e.preventDefault(); SHOW.zoom = clamp(SHOW.zoom - Math.sign(e.deltaY) * .12, 0, 1); }, { passive: false });

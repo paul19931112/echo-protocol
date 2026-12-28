@@ -13,6 +13,7 @@ function makeVera(def, skinId) {
 
   if (miko) { // 巫女服配件：腰間紅結、馬尾上的紅白檀紙與金鈴
     const { strand } = K, red = tm(0xb4222e), white = tm(0xc9c7d0), gold = tm(0xd8a43c, { kind: 'metal' });
+    C.dyeMats.cord = [red];
     const bow = (p, S, z) => { const b = bag(p); put(b, box(.034 * S, .036 * S, .02 * S, .008 * S), red, {}); for (const s of [-1, 1]) put(b, strand([[s * .008, 0, 0], [s * .05, .024, z], [s * .085, .002, z * .5], [s * .076, -.026, 0], [s * .036, -.014, z * .5], [s * .008, -.002, 0]].map(q => q.map(v => v * S)), t => (.009 + Math.sin(t * PI) * .009) * S, .004, [0, .2, z < 0 ? -1 : 1], 8, 18), red); };
     bow(group(C.bones.Hips, 0, .236, .112), 1, .012);
     for (const s of [-1, 1]) { const t = R.tail(C.bones.Hips, s * .012, .226, .116, -.13, .3); put(bag(t), strand([[0, 0, 0], [s * .022, -.12, .012], [s * .03, -.27, .03]], () => .014, .0035, [0, 0, 1], 6, 14), red); }

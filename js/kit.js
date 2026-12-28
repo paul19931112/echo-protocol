@@ -4,10 +4,22 @@
    以 MeshToonMaterial 為底改寫，所以蒙皮、霧、遊戲原本的燈光都照常有效。kind：sheet/cloth/skin/face/hair/metal/gloss/stock */
 const NPR_KIND = { plain: 0, cloth: 1, skin: 2, hair: 3, metal: 4, gloss: 5, stock: 6, sheet: 7, face: 8 };
 const NPR_SHADE = { plain: [.44, .42, .56], cloth: [.42, .41, .57], skin: [.86, .6, .57], hair: [.4, .38, .58], metal: [.42, .43, .56], gloss: [.36, .36, .5], stock: [.55, .45, .52], sheet: [.5, .48, .64], face: [.9, .68, .66] };
+/* 染色：mask 的 R/G/B 各是一個染色區（mag 時 R+B 為第四區）。只換底色，保留原貼圖的皺褶明暗與白線。 */
+function dyeKit(d) {
+  const lin = v => Math.pow(v / 255, 2.2), im = new Image(), t = new THREE.Texture(im); t.flipY = false; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; im.src = d.map;
+  const u = { uDyeMap: { value: t }, uDyeMag: { value: d.mag ? 1 : 0 }, uDyeC: { value: [0, 1, 2, 3].map(() => new V3()) }, uDyeB: { value: [0, 1, 2, 3].map(i => { const b = d.base[i] || [255, 255, 255]; return .2126 * lin(b[0]) + .7152 * lin(b[1]) + .0722 * lin(b[2]); }) }, uDyeOn: { value: [0, 0, 0, 0] } };
+  const patch = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+      uniform sampler2D uDyeMap; uniform float uDyeMag; uniform vec3 uDyeC[4]; uniform float uDyeB[4]; uniform float uDyeOn[4]; float gDye = 0.;
+      vec3 dyeOne(vec3 c, float l, float m, vec3 d, float b, float on) { return mix(c, d * min(1.3, pow(l / b, .8)), m * on); }`)
+    .replace('#include <map_fragment>', `vec4 texelColor = mapTexelToLinear(texture2D(map, vUv)); { vec3 k = texture2D(uDyeMap, vUv).rgb, c = texelColor.rgb; float q = min(k.r, k.b) * uDyeMag, l = dot(c, vec3(.2126, .7152, .0722)); k.r -= q; k.b -= q; gDye = clamp(k.r + k.g + k.b + q, 0., 1.);
+      c = dyeOne(c, l, k.r, uDyeC[0], uDyeB[0], uDyeOn[0]); c = dyeOne(c, l, k.g, uDyeC[1], uDyeB[1], uDyeOn[1]); c = dyeOne(c, l, k.b, uDyeC[2], uDyeB[2], uDyeOn[2]); c = dyeOne(c, l, q, uDyeC[3], uDyeB[3], uDyeOn[3]); texelColor.rgb = c; } diffuseColor *= texelColor;`); };
+  return { patch, set(i, hex) { u.uDyeOn.value[i] = hex ? 1 : 0; if (hex) { const c = new THREE.Color(hex).convertSRGBToLinear(); u.uDyeC.value[i].set(c.r * .97 + .016, c.g * .97 + .016, c.b * .97 + .018); } } };
+}
 function nprMat(color, o = {}) {
-  o = Object.assign({}, o); const kind = o.kind || 'plain', hi = new THREE.Color(o.hi === undefined ? 0x8f9cc8 : o.hi).convertSRGBToLinear(), sh = NPR_SHADE[kind]; delete o.kind; delete o.hi;
+  o = Object.assign({}, o); const kind = o.kind || 'plain', hi = new THREE.Color(o.hi === undefined ? 0x8f9cc8 : o.hi).convertSRGBToLinear(), sh = NPR_SHADE[kind], dye = o.dye; delete o.dye; delete o.kind; delete o.hi;
   const m = toon(color, o); m.extensions = { derivatives: true }; m.userData.kind = kind;
   m.onBeforeCompile = s => {
+    if (dye) dye.patch(s);
     s.uniforms.uSh = { value: new V3(sh[0], sh[1], sh[2]) }; s.uniforms.uHi = { value: hi };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
     s.fragmentShader = s.fragmentShader
@@ -17,7 +29,7 @@ function nprMat(color, o = {}) {
         ${kind === 'cloth' || kind === 'gloss' ? `{ vec3 p = vObj * 26.; float h = sin(p.y * 1.1 + sin(p.x * 1.3 + p.z) * 1.6) * .5 + sin(p.y * 2.3 + p.x * 1.7 - p.z * 1.1 + 1.3) * .3; h *= ${kind === 'gloss' ? '.0009' : '.0022'};
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)); }` : ''}`)
       .replace('#include <lights_toon_fragment>', `#include <lights_toon_fragment>
-        gSh = uSh; ${kind === 'sheet' ? 'float skn = smoothstep(.1, .26, diffuseColor.r - diffuseColor.b) * smoothstep(.45, .62, diffuseColor.r) * smoothstep(.28, .42, diffuseColor.g) * smoothstep(.2, .34, diffuseColor.b); gSh = mix(uSh, vec3(.86, .6, .57), skn);' : ''}`)
+        gSh = uSh; ${kind === 'sheet' ? 'float skn = smoothstep(.1, .26, diffuseColor.r - diffuseColor.b) * smoothstep(.45, .62, diffuseColor.r) * smoothstep(.28, .42, diffuseColor.g) * smoothstep(.2, .34, diffuseColor.b); gSh = mix(uSh, vec3(.86, .6, .57), skn' + (dye ? ' * (1. - gDye)' : '') + ');' : ''}`)
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `{
         vec3 V = normalize(vViewPosition), N = normalize(normal), U = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float nv = clamp(dot(N, V), 0., 1.);
         ${kind === 'stock' ? 'float s = pow(nv, 1.4); outgoingLight = mix(outgoingLight * .38, outgoingLight * 1.1 + vec3(.1, .045, .035), s);' : ''}
@@ -29,7 +41,7 @@ function nprMat(color, o = {}) {
         float rim = smoothstep(.62, .8, 1. - nv) * smoothstep(-.25, .55, dot(N, normalize(U * .8 - vec3(.55, 0., 0.)))); outgoingLight += (diffuseColor.rgb * .8 + .06) * vec3(.62, .82, 1.15) * rim * ${{ face: '.0', skin: '.3', hair: '.5' }[kind] || '.6'};
         gl_FragColor = vec4( outgoingLight, diffuseColor.a ); }`);
   };
-  m.customProgramCacheKey = () => 'npr-' + kind; return m;
+  m.customProgramCacheKey = () => 'npr-' + kind + (dye ? '-dye' : ''); return m;
 }
 let lineMat = null; const LINE_MAT = () => lineMat || (lineMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }));
 function modelKit(TH = .005) {

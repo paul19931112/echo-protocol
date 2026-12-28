@@ -24,6 +24,7 @@ function makeRin(def, skinId) {
 
   if (sailor) { // 水手服的紅領巾：立體蝴蝶結，垂帶會飄
     const red = tm(0xb82636), rb = bag(group(C.bones.Chest, 0, .138, .163));
+    C.dyeMats.scarf = [red];
     put(rb, box(.022, .026, .02, .007), red, {});
     for (const s of [-1, 1]) {
       put(rb, strand([[s * .008, .002, .002], [s * .034, .014, .012], [s * .066, .012, .002], [s * .07, -.012, -.004], [s * .038, -.012, .006], [s * .008, -.004, .004]], t => .01 + Math.sin(t * PI) * .009, .0035, [0, .25, 1], 8, 20), red);
