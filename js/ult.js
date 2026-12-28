@@ -61,7 +61,7 @@ function startCine(id) {
   const at = (o, a, b, h) => o.clone().addScaledVector(f, a).addScaledVector(s, b).setY(h), P0 = P.pos.clone(), B0 = B.pos.clone();
   CINE = { id, t: 0, i: 0, ev: [], shots: [], objs: [], m, f, s, ang, P0, B0, dist, y: 0, pose: {}, L: (a, b, h) => at(P0, a, b, h), Q: (a, b, h) => at(B0, a, b, h) };
   const C = CINE; C.on = (t, fn, dmg) => C.ev.push({ t, fn, dmg }); C.shot = (t0, t1, a, b) => C.shots.push({ t0, t1, a, b: b || a }); C.keep = o => { scene.add(o); C.objs.push(o); return o; };
-  ({ rin: cineRin, vera: cineVera, gou: cineGou })[id](C); C.ev.sort((a, b) => a.t - b.t);
+  ({ rin: cineRin, vera: cineVera, gou: cineGou, fan: cineFan, bow: cineBow })[id](C); C.ev.sort((a, b) => a.t - b.t);
   document.body.classList.add('cine');
 }
 function updateCine(dt) {
@@ -189,4 +189,49 @@ function cineGou(C) {
     const q = C.dome ? cineEase(clamp((t - C.dome) / .45, 0, 1)) : 0; dome.scale.setScalar(.01 + 2.7 * q); shell.scale.setScalar(.01 + 2.68 * q); dome.material.opacity = q * (.62 + Math.sin(t * 8) * .12); shell.material.opacity = q * .3; dome.rotation.y = t * .25;
   };
   C.final = () => { P.pos.copy(stand); };
+}
+
+/* ---------- 扇子：千華·狂嵐 ---------- 展扇起風 → 連揮風刃 → 龍捲捲住 BOSS → 合扇引爆 */
+function cineFan(C) {
+  const { m, L, Q, on, shot, B0 } = C, col = CHARS[P.ci].color, light = 0xffe6d8; C.dur = 4.1; m.setDrawn(true);
+  shot(0, .85, [L(2.6, 1.3, 1.2), L(0, 0, 1.25), 40], [L(2.1, .7, 1.35), L(0, 0, 1.3), 36]);
+  shot(.85, 2.0, [L(-2.8, 1.7, 1.9), Q(-1, 0, 2.1), 52], [L(-2.2, 2.3, 2.1), Q(-1, 0, 2.3), 50]);
+  shot(2.0, 3.05, [Q(-6.5, 5.5, 2.2), Q(0, 0, 2.7), 52], [Q(-3, 8, 3.6), Q(0, 0, 2.8), 52]);
+  shot(3.05, 4.1, [L(3, 1.2, 1.3), L(0, .1, 1.35), 42], [L(3.6, 1.6, 1.35), L(0, .1, 1.45), 46]);
+  C.pose = { lx: -.2, rx: .25, kl: .2, kr: .2, tw: .2, ra: .4, er: -.6, wind: .7 }; m.char.hold(HOLD.fan.ready, 12);
+  on(0, () => { shock(P.pos, 4, col, .7); petals(P.pos.clone().setY(.5), 60, 5, 1.7); });
+  for (const t of [.2, .4, .6]) on(t, () => arcFx(P.pos.clone().setY(.3 + t), 1.4 + t, col, [rand(-.2, .2), rand(0, TAU), rand(-.2, .2)], .4, 9));
+  for (let i = 0; i < 5; i++) { // 每揮一次，風刃飛出去打在 BOSS 身上
+    const at = Q(-1.3, (i % 2 ? .5 : -.5), 1.6 + i * .5), t0 = .95 + i * .2;
+    on(t0, () => { const k = i % 2 ? 'slashL' : 'slashR'; m.char.hold({ L: swingAt(k, .9).L }, 34); C.pose = { lx: i % 2 ? -.45 : .3, rx: i % 2 ? .35 : -.45, kl: .3, kr: .3, tw: i % 2 ? .55 : -.55, ra: .5, er: -.6, wind: .9, sp: 34, trail: 1 }; bladeLine(P.pos.clone().setY(1.3), at, .06, col, .2); sfx('swing'); });
+    on(t0 + .09, () => { arcFx(at, 2.4, i % 2 ? light : col, [rand(-.5, .5), C.ang + Math.PI, rand(-.9, .9)], .36, i % 2 ? 7 : -7); petals(at, 14, 5, 1.3); }, () => hitBoss(120, 3, { color: col, en: 0, at }));
+  }
+  on(2.0, () => { bossPoseSet('stagger'); shock(B0, 8, col, .6); sfx('ult'); });
+  for (let i = 0; i < 12; i++) { const h = .5 + i * .42, at = B0.clone().addScaledVector(dirOf(C.ang + Math.PI + rand(-.9, .9)), 1.3).setY(1.4 + (i % 5) * .7); on(2.02 + i * .08, () => { for (const k of [0, 1]) arcFx(B0.clone().setY(h + k * .25), 2.7 + i * .2 + k * .5, (i + k) % 2 ? light : col, [rand(-.12, .12), i * 1.1 + k * 3, rand(-.12, .12)], .75, 14); if (i % 3 === 0) petals(B0.clone().setY(h), 26, 9, 1.6); G.shake = Math.max(G.shake, .25); }, i % 2 ? () => hitBoss(110, 2, { color: col, en: 0, at }) : null); }
+  on(3.05, () => { P.pos.copy(C.P0); C.pose = { lx: -.1, rx: .12, kl: .05, kr: .1, tw: .1, ra: .1, er: -.4, hx: .08, wind: .3, sp: 40 }; m.char.hold(HOLD.fan.ready, 20); });
+  on(3.4, () => { m.setDrawn(false); m.char.hold(null, 20); tone2(); });
+  on(3.48, () => { burst(Q(0, 0, 2.6), 5, col, .7); petals(Q(0, 0, 2.6), 220, 14, 2.4); shock(B0, 10, col, .6); bossPoseSet('broken'); C.pose.wind = 1.5; G.shake = .8; sfx('boom'); }, () => hitBoss(1150, 28, { heavy: 1, crit: .5, en: 0, color: col, at: Q(-1.2, 0, 2.6) }));
+  C.upd = () => {};
+}
+
+/* ---------- 弓：天穹·箭雨 ---------- 朝天一箭 → 箭雨落在 BOSS 身上 → 滿弓貫穿 */
+function cineBow(C) {
+  const { m, L, Q, on, shot, B0, keep } = C, col = CHARS[P.ci].color, A = cineAssets(), H = HOLD.bow.fight; C.dur = 4.2; m.setDrawn(true);
+  shot(0, .95, [L(2.9, 1.5, .8), L(0, 0, 1.4), 44], [L(2.4, .9, .9), L(0, 0, 1.5), 40]);
+  shot(.95, 2.45, [Q(-7, 4.5, 1.6), Q(0, 0, 3.6), 56], [Q(-6, 6, 3), Q(0, 0, 2.8), 54]);
+  shot(2.45, 3.15, [L(1.7, 1.1, 1.5), L(0, .1, 1.45), 36], [L(1.4, .8, 1.52), L(0, .1, 1.47), 32]);
+  shot(3.15, 4.2, [L(-2.6, 1.5, 1.9), Q(0, 0, 2.3), 50], [L(-3.2, 1.9, 2.1), Q(0, 0, 2.5), 52]);
+  const sky = keep(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat({ map: A.ringT, color: col }))); sky.rotation.x = -Math.PI / 2; sky.position.copy(B0).setY(11); sky.visible = false; let ringT = 0;
+  const aimPose = lean => ({ lx: -.35, rx: .4, kl: .15, kr: .2, tw: -.85, lean, hy: .85, wind: .5, sp: 18 });
+  C.pose = aimPose(-.45); m.char.hold(H, 14); m.char.draw = 1;
+  on(0, () => { shock(P.pos, 4, col, .7); spark(P.pos.clone().setY(.3), col, 24, 8, .5, .9); });
+  on(.75, () => { m.char.draw = 0; m.char.tipsO[0].getWorldPosition(V_); flash(V_, col, .9, .2); bladeLine(V_.clone(), Q(-1, 0, 11), .06, col, .5); sfx('shoot'); });
+  on(.95, () => { sky.visible = true; shock(B0, 7, col, .6); sfx('tele'); });
+  for (let i = 0; i < 26; i++) { const r = Math.sqrt(rand(0, 1)) * 3, a = rand(0, TAU), hit = i % 3 === 0, to = hit ? B0.clone().addScaledVector(dirOf(C.ang + Math.PI + rand(-1, 1)), 1.2).setY(rand(1.6, 4)) : B0.clone().add(new V3(Math.sin(a) * r, 0, Math.cos(a) * r)).setY(.1);
+    on(1.1 + i * .05, () => { bladeLine(to.clone().add(new V3(rand(-.6, .6), 9 - to.y, rand(-.6, .6))), to, .045, i % 4 ? col : 0xffffff, .24); spark(to, col, 5, 7, .4); if (i % 4 === 0) { sfx('hit'); G.shake = Math.max(G.shake, .22); } if (i === 9) bossPoseSet('stagger'); }, hit ? () => hitBoss(135, 3, { color: col, en: 0, proj: 1, at: to }) : null); }
+  on(2.45, () => { sky.visible = false; C.pose = aimPose(.02); m.char.draw = 1; sfxTone(1500); });
+  for (const t of [2.6, 2.8, 3.0]) on(t, () => { m.char.tipsO[0].getWorldPosition(V_); flash(V_, col, .35 + (t - 2.6) * .5, .16); });
+  on(3.2, () => { m.char.draw = 0; bladeLine(P.pos.clone().setY(1.45), Q(9, 0, 2.8), .24, col, .6); bladeLine(P.pos.clone().setY(1.45), Q(10, 0, 2.85), .09, 0xffffff, .6); burst(Q(0, 0, 2.5), 5, col, .8); shock(B0, 11, col, .7); spark(Q(0, 0, 2.5), 0xffffff, 34, 18, .8, 1); bossPoseSet('broken'); G.shake = .9; G.hitstop = .2; sfx('boom'); }, () => hitBoss(1250, 28, { heavy: 1, crit: .5, en: 0, color: col, at: Q(-1.2, 0, 2.5) }));
+  on(3.75, () => { m.char.hold(HOLD.bow.ready, 10); C.pose = { lx: -.06, rx: .08, tw: 0, hy: 0, wind: .3, sp: 9 }; });
+  C.upd = (t, dt) => { if (sky.visible) { ringT = Math.min(1, ringT + dt * 4); sky.scale.setScalar(10 * ringT); sky.rotation.z += dt * .8; } };
 }

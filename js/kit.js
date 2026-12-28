@@ -100,6 +100,7 @@ function modelKit(TH = .005) {
       for (const [mat, list] of b.m) { const m = new THREE.Mesh(join(list, 0), mat); m.castShadow = true; b.parent.add(m); for (const it of list) if (it.line) line.push({ g: smooth(it.g.clone()), c: lineCol(mat) }); }
       if (line.length) { const o = new THREE.Mesh(join(line, TH), LINE_MAT()); o.userData.outline = true; b.parent.add(o); }
     }
+    bags.length = 0; // 之後再加的零件另外收尾
   }
   const box = (w, h, d, r) => smooth(rbox(w, h, d, r || Math.min(w, h, d) * .25));
   const group = (parent, x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };

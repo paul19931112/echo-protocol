@@ -19,7 +19,12 @@ function glbChar(data, R, o = {}) {
       for (let i = 0; i < pos.length / 3; i++) {
         let arm = 0, leg = 0, head = 0, sd = 0;
         for (let c = 0; c < 4; c++) { const w = Wt[i * 4 + c] / 255, nm = data.bones[J[i * 4 + c]][0]; if (/Arm|Hand|Finger|Thumb/.test(nm)) arm += w; else if (/Leg|Foot|Toes/.test(nm)) leg += w; else if (/Head|Neck|Tail/.test(nm)) head += w; }
-        v.x = pos[i * 3]; v.y = pos[i * 3 + 1]; v.z = pos[i * 3 + 2]; sd = v.x < 0 ? -1 : 1; o.shape(v, { arm, leg, head, sd }); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+        v.x = pos[i * 3]; v.y = pos[i * 3 + 1]; v.z = pos[i * 3 + 2]; sd = v.x < 0 ? -1 : 1; const wt = { arm, leg, head, sd }, x0 = v.x, y0 = v.y, z0 = v.z, E = .002, D = [];
+        for (const [a, b, c] of [[E, 0, 0], [0, E, 0], [0, 0, E]]) { v.x = x0 + a; v.y = y0 + b; v.z = z0 + c; o.shape(v, wt); D.push([v.x, v.y, v.z]); v.x = x0 - a; v.y = y0 - b; v.z = z0 - c; o.shape(v, wt); const d = D[D.length - 1]; d[0] -= v.x; d[1] -= v.y; d[2] -= v.z; }
+        v.x = x0; v.y = y0; v.z = z0; o.shape(v, wt); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+        // 法線跟著變形走（餘因子矩陣），陰影才會落在新的身形上
+        const [A1, B1, C1] = D, n0 = nr[i * 3], n1 = nr[i * 3 + 1], n2 = nr[i * 3 + 2], cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], a = cr(B1, C1), b = cr(C1, A1), c = cr(A1, B1), N = [0, 1, 2].map(k => a[k] * n0 + b[k] * n1 + c[k] * n2), l = Math.hypot(...N);
+        if (l > 0) for (let k = 0; k < 3; k++) nr[i * 3 + k] = N[k] / l;
       }
     }
     const im = new Image(), t = new THREE.Texture(im); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; im.src = p.map;
@@ -72,8 +77,10 @@ function glbChar(data, R, o = {}) {
       if (g.obj) { qw.copy(hq).multiply(g.q).slerp(look(d, u, new Q()), z.w); g.obj.quaternion.copy(hq).invert().multiply(qw); }
     }
   }
+  // 收放武器：角色自己的做法 o.own；裝上扇子或弓時改由 A.drawn 處理
+  A.setDrawn = (on, own) => { A.isDrawn = on; if (A.drawn) A.drawn(on); else if (own) own(on); };
   function pose() {
-    for (const l of lines) l.visible = HQ; // 低畫質省略描邊，少畫約 5 萬面
+    for (const l of lines) l.visible = HQ && !l.userData.off; // 低畫質省略描邊，少畫約 5 萬面
     const now = performance.now(), dt = Math.max(0, Math.min(.05, (now - A.last) / 1000)); A.last = now; A.grip += (A.gripTo - A.grip) * Math.min(1, dt * 14);
     const T = R.torso.quaternion, hv = (A.spec && A.spec.hip) || A.hip || [0, 0, 0], HQ_ = new Q(); hips.forEach((v, i) => { hips[i] += (hv[i] - v) * Math.min(1, dt * 8); });
     HQ_.setFromEuler(new THREE.Euler(0, hips[0], hips[1])); B.Hips.position.x = rest[ix.Hips].x + hips[2]; set('Hips', HQ_); set('Spine', t1.copy(HQ_).slerp(T, .5)); set('Chest', T); t2.copy(T).multiply(R.head.quaternion); set('Neck', t1.copy(T).slerp(t2, .4)); set('Head', t2);
@@ -92,19 +99,23 @@ function glbChar(data, R, o = {}) {
       const a = R.tails[0] ? Math.max(-.3, R.tails[0].rotation.x) : 0; hair[0] += (a - hair[0]) * Math.min(1, dt * 14); hair[1] += (hair[0] - hair[1]) * Math.min(1, dt * 9); hair[2] += (hair[1] - hair[2]) * Math.min(1, dt * 7);
       const h = W[ix.TailRoot].copy(W[ix.Head]); h.slerp(ID, .25); ['TailUpper', 'TailMid', 'TailEnd'].forEach((n, i) => { t1.setFromAxisAngle(X, hair[i] * [.6, .95, 1.2][i]); W[ix[n]].copy(h).slerp(ID, .35 + i * .2).multiply(t1); });
     }
+    if (A.tick) A.tick(dt);
     bones.forEach((b, i) => { if (par[i] < 0) b.quaternion.copy(W[i]); else b.quaternion.copy(t1.copy(W[par[i]]).invert()).multiply(W[i]); });
   }
   const up = R.g.updateMatrixWorld; R.g.updateMatrixWorld = function (f) { if (this.visible) pose(); up.call(this, f); };
   // 殘影：把當下姿勢凍結成一份獨立網格（extra = 手上的武器）
   A.snapshot = (mat, extra = []) => {
     const c = new THREE.Group(); mat.skinning = true; mat.side = THREE.FrontSide; mat.depthWrite = true; mat.color.multiplyScalar(.4); skel.update(); const sk = new THREE.Skeleton(bones, skel.boneInverses); sk.boneMatrices.set(skel.boneMatrices.subarray(0, sk.boneMatrices.length)); sk.update = () => {};
-    for (const m of meshes) { const s = new THREE.SkinnedMesh(m.geometry, mat); s.frustumCulled = false; s.bind(sk, new THREE.Matrix4()); c.add(s); }
-    for (const w of extra) if (w.visible) w.traverse(x => { if (x.isMesh && !x.userData.outline) { const s = new THREE.Mesh(x.geometry, mat); s.matrixAutoUpdate = false; s.matrix.copy(x.matrixWorld); c.add(s); } });
+    for (const m of meshes) if (m.visible) { const s = new THREE.SkinnedMesh(m.geometry, mat); s.frustumCulled = false; s.bind(sk, new THREE.Matrix4()); c.add(s); }
+    for (const w of extra.concat(A.extra || [])) if (w.visible) w.traverseVisible(x => { if (x.isMesh && !x.userData.outline) { const s = new THREE.Mesh(x.geometry, mat); s.matrixAutoUpdate = false; s.matrix.copy(x.matrixWorld); c.add(s); } });
     c.geometry = { dispose: () => sk.dispose() }; return c; // 特效結束時由 addFx 的清理一併釋放
   };
   // 腳要踩在哪：zL/zR 為兩腳前後位置、h 為重心下沉量，回傳各關節角度（腿長固定，兩腳都踩在地上）
   A.legs = (zL, zR, h) => S.map((a, i) => { const z = i ? zR : zL, H = a.thigh + a.calf - h, D = Math.min(Math.hypot(z, H), (a.thigh + a.calf) * .9995), al = Math.acos((a.thigh * a.thigh + D * D - a.calf * a.calf) / (2 * a.thigh * D)), be = Math.PI - Math.acos((a.thigh * a.thigh + a.calf * a.calf - D * D) / (2 * a.thigh * a.calf)); return [-(Math.atan2(z, H) + al), be]; });
   // 染色：idx = 貼圖分區（可為 null），key = 立體配件的材質群；hex 為 null 時還原
   A.dye = (idx, key, hex) => { if (A.dyeKit && idx !== null) A.dyeKit.set(idx, hex); for (const m of A.dyeMats[key] || []) { if (!m.userData.c0) m.userData.c0 = m.color.clone(); if (hex) m.color.set(hex).convertSRGBToLinear().multiplyScalar(.75); else m.color.copy(m.userData.c0); } };
+  // 零件：slot 登記一個部位的做法，setPart 換上（第一次選到才建立，之後只切換顯示）
+  const slots = {}; A.slot = (name, K, make) => { slots[name] = { K, make, made: {}, cur: null }; };
+  A.setPart = (name, id) => { const s = slots[name]; if (!s || s.cur === id) return; if (!s.made[id]) { s.made[id] = s.make(id); s.K.finish(); } for (const k in s.made) s.made[k].groups.forEach(g => g.visible = k === id); if (name === 'wpn' && A.kind) { A.kind = A.tick = A.drawn = A.trailO = A.tipsO = A.extra = null; A.grips = A.grips0; } else if (name === 'wpn') A.grips0 = A.grips; if (s.made[id].on) s.made[id].on(); s.cur = id; if (name === 'wpn' && A.redraw) A.redraw(); };
   A.meshes = meshes; A.lines = lines; return A;
 }

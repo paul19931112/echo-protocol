@@ -274,11 +274,19 @@ function updateDmgNums(dt) {
 }
 
 /* ================= 角色 ================= */
-const CHARS = [
-  { id: 'rin', name: '凜', title: '緋刃·突擊型', color: 0xff4060, css: '#ff4060', maxHp: 1400, speed: 7.8, skills: ['瞬影突刺', '迴旋斬', '破空斬'], ult: '千刃·緋櫻' },
-  { id: 'vera', name: '薇拉', title: '蒼星·射擊型', color: 0x40b8ff, css: '#40b8ff', maxHp: 1100, speed: 7.6, skills: ['散射', '冰鎖彈', '穿甲狙擊'], ult: '軌道炮·極光' },
-  { id: 'gou', name: '鋼', title: '金壁·重裝型', color: 0xffc23d, css: '#ffc23d', maxHp: 2000, speed: 6.6, skills: ['震地', '堅壁', '重錘落'], ult: '不落堡壘' },
+const ROSTER = [
+  { id: 'rin', name: '凜', title: '緋刃·突擊型', color: 0xff4060, css: '#ff4060', maxHp: 1400, speed: 7.8, skills: ['瞬影突刺', '迴旋斬', '破空斬'], ult: '千刃·緋櫻', desc: '高速連斬' },
+  { id: 'vera', name: '薇拉', title: '蒼星·射擊型', color: 0x40b8ff, css: '#40b8ff', maxHp: 1100, speed: 7.6, skills: ['散射', '冰鎖彈', '穿甲狙擊'], ult: '軌道炮·極光', desc: '遠程雙槍、冰凍減速' },
+  { id: 'gou', name: '鋼', title: '金壁·重裝型', color: 0xffc23d, css: '#ffc23d', maxHp: 2000, speed: 6.6, skills: ['震地', '堅壁', '重錘落'], ult: '不落堡壘', desc: '破防、護盾補血' },
+  { id: 'ruby', name: '露比', title: '紅寶·荷官', color: 0xff5a86, css: '#ff5a86', maxHp: 1300, speed: 7.8, stand: 'vera' },
+  { id: 'tang', name: '小棠', title: '翠葉·荷官', color: 0x58d8a4, css: '#58d8a4', maxHp: 1150, speed: 7.7, stand: 'rin' },
+  { id: 'amber', name: '琥珀', title: '鎏金·荷官', color: 0xffb050, css: '#ffb050', maxHp: 1350, speed: 7.6, stand: 'vera' },
 ];
+/* ---- 出戰隊伍：從 ROSTER 選三位，CHARS 就是目前這三位 ---- */
+const CHARS = (() => { let t = (localStorage.getItem('echo-team') || '').split(','); if (new Set(t).size !== 3 || !t.every(x => ROSTER.some(c => c.id === x))) t = ['rin', 'vera', 'gou']; return t.map(x => ROSTER.find(c => c.id === x)); })();
+/* ---- 扇子、弓的招式：裝上後取代角色原本的打法 ---- */
+const KITS = { fan: { skills: ['飛燕扇', '旋風舞', '烈風破'], ult: '千華·狂嵐', desc: '扇舞、大範圍風刃' }, bow: { skills: ['散華矢', '縛影矢', '貫星箭'], ult: '天穹·箭雨', desc: '遠程弓箭、減速' } };
+const kindOf = i => models[i].char.kind || CHARS[i].id, infoOf = i => Object.assign({}, CHARS[i], KITS[models[i].char.kind]);
 /* ---- 卡通渲染材質、描邊、臉部貼圖 ---- */
 const toonGrad = (() => { const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 215, 215, 215, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
 const toon = (color, o = {}) => new THREE.MeshToonMaterial(Object.assign({ color, gradientMap: toonGrad }, o));
@@ -294,9 +302,9 @@ function rbox(w, h, d, r) {
   g.computeVertexNormals(); return g;
 }
 /* ---- 角色模型在 js/rin.js、js/vera.js、js/gou.js，BOSS 在 js/bear.js ---- */
-const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou })[def.id](def, skin);
+const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou }[def.id] || makeDealer)(def, skin);
 /* ---- 服裝：第一次換上時才建立模型，之後留著重複用；選擇記在瀏覽器裡 ---- */
-const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']] };
+const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']], ruby: [['base', '黑西裝背心']], tang: [['base', '立領背心']], amber: [['base', '鎏金織錦背心']] };
 const skinOf = id => { const s = localStorage.getItem('echo-skin-' + id); return SKINS[id].some(x => x[0] === s) ? s : 'base'; };
 const wardrobe = {};
 // 貼圖是非同步解碼的：還沒好之前先不顯示，免得閃一下全黑
@@ -314,10 +322,15 @@ let dyeSave = {}; try { dyeSave = JSON.parse(localStorage.getItem('echo-dye')) |
 const dyeOf = (key, r) => { const h = dyeSave[key] && dyeSave[key][r]; return /^#[0-9a-f]{6}$/i.test(h || '') ? h : null; };
 function applyDye(m, key) { for (const [r, , idx] of DYES[key] || []) m.char.dye(idx, r, dyeOf(key, r)); }
 function setDye(key, r, hex) { const d = dyeSave[key] || (dyeSave[key] = {}); if (hex) d[r] = hex; else delete d[r]; localStorage.setItem('echo-dye', JSON.stringify(dyeSave)); if (wardrobe[key]) applyDye(wardrobe[key], key); }
-function dress(i, skin) {
-  const def = CHARS[i], key = def.id + '/' + skin, old = models && models[i]; localStorage.setItem('echo-skin-' + def.id, skin);
-  const m = wardrobe[key] || (wardrobe[key] = makeChar(def, skin)); m.skin = skin; applyDye(m, key); if (old && old !== m) { old.g.visible = false; old.trail.pts.length = 0; old.trail.mesh.visible = false; } return m;
+/* ---- 髮型與武器：跟服裝分開選，換衣服時一起帶過去 ---- */
+const PART = { hair: ['echo-hair-', HAIRS], wpn: ['echo-wpn-', WEAPONS] };
+const partOf = (id, k) => { const v = localStorage.getItem(PART[k][0] + id), L = PART[k][1][id]; return L.some(x => x[0] === v) ? v : 'base'; };
+function wearParts(m, id) { for (const k in PART) m.char.setPart(k, partOf(id, k)); }
+function wear(def, skin) { // 換裝；這名角色若在隊伍裡，隊伍用的模型也一起換
+  const key = def.id + '/' + skin, n = CHARS.indexOf(def), old = models && models[n]; localStorage.setItem('echo-skin-' + def.id, skin);
+  const m = wardrobe[key] || (wardrobe[key] = makeChar(def, skin)); m.skin = skin; applyDye(m, key); wearParts(m, def.id); if (old && old !== m) hideModel(old); if (models && n >= 0) models[n] = m; return m;
 }
+const hideModel = m => { m.g.visible = false; m.trail.pts.length = 0; m.trail.mesh.visible = false; }, dress = (i, skin) => wear(CHARS[i], skin);
 
 /* ---- 武器拖尾與殘影 ---- */
 const TRAIL_N = 14;
@@ -332,7 +345,7 @@ function makeTrail(color) {
 }
 function updateTrail(m, active) {
   const tr = m.trail;
-  if (active) { const a = new V3(), b = new V3(); m.tip.getWorldPosition(a); m.base.getWorldPosition(b); tr.pts.unshift([a, b]); if (tr.pts.length > TRAIL_N) tr.pts.length = TRAIL_N; }
+  if (active) { const a = new V3(), b = new V3(), o = m.char && m.char.trailO || m; o.tip.getWorldPosition(a); o.base.getWorldPosition(b); tr.pts.unshift([a, b]); if (tr.pts.length > TRAIL_N) tr.pts.length = TRAIL_N; }
   else if (tr.pts.length) tr.pts.length = Math.max(0, tr.pts.length - 2);
   const n = tr.pts.length; tr.mesh.visible = n > 1; if (n < 2) return;
   const P_ = tr.mesh.geometry.attributes.position.array, C = tr.mesh.geometry.attributes.color.array;
@@ -393,7 +406,7 @@ function buildHud() {
   refreshSkills();
 }
 function refreshSkills() {
-  const d = cur().def, cols = ['#ff3050', '#2fa8ff', '#ffbf1f'];
+  const d = infoOf(P.ci), cols = ['#ff3050', '#2fa8ff', '#ffbf1f'];
   $('skills').innerHTML = d.skills.map((s, i) => `<div class="sk" style="--c:${cols[i]}"><kbd>${i + 1}</kbd>${s}</div>`).join('') +
     `<div class="sk ult" id="ultBox"><kbd>R</kbd>${d.ult}<div class="fill" id="ultFill"></div></div>`;
 }
@@ -708,6 +721,16 @@ function bossCheck() {
 const MULT = [1, 2.2, 3.8];
 const mh = (t, dmg, brk, ex = {}) => Object.assign({ t, dmg, brk, range: 3.1, arc: 2.4 }, ex);
 function normalAtk(id, n) {
+  if (id === 'fan') return [
+    { dur: .36, cancel: .24, anim: 'slashR', lunge: [.02, .14, 1.2], hits: [mh(.12, 52, 2.4, { range: 3.9 })] },
+    { dur: .36, cancel: .24, anim: 'slashL', lunge: [.02, .14, 1.2], hits: [mh(.12, 56, 2.4, { range: 3.9, orb: 1 })] },
+    { dur: .5, cancel: .36, anim: 'spin', hits: [mh(.12, 42, 2, { range: 4.2, arc: TAU, fx: 'spin' }), mh(.28, 42, 2, { range: 4.2, arc: TAU, fx: 'spin' })] },
+    { dur: .58, cancel: .42, anim: 'over', hits: [mh(.24, 70, 4, { range: 4, orb: 1 }), { t: .26, proj: { dmg: 60, brk: 3, speed: 30, size: 1.8 } }] },
+  ][n % 4];
+  if (id === 'bow') {
+    const s = (orb, o) => ({ dur: .4, cancel: .27, anim: 'bow', hits: [{ t: .14, proj: Object.assign({ dmg: 62, brk: 2.2, orb, speed: 48 }, o) }] });
+    return [s(0), s(1), s(0), { dur: .5, cancel: .36, anim: 'bow', hits: [-1, 0, 1].map(k => ({ t: .2, proj: { dmg: 46, brk: 2, speed: 46, spread: k * .1, orb: k === 0 } })) }][n % 4];
+  }
   if (id === 'rin') return [
     { dur: .34, cancel: .22, anim: 'slashR', lunge: [.02, .14, 1.4], hits: [mh(.11, 55, 2.5)] },
     { dur: .34, cancel: .22, anim: 'slashL', lunge: [.02, .14, 1.4], hits: [mh(.11, 60, 2.5, { orb: 1 })] },
@@ -726,6 +749,16 @@ function normalAtk(id, n) {
 }
 function skillAct(id, color, lvl) {
   const m = MULT[lvl - 1], big = lvl === 3;
+  if (id === 'fan') {
+    if (color === 0) { const n = big ? 3 : 2; return { dur: .5, cancel: .38, anim: 'slashR', hits: Array.from({ length: n }, (_, i) => ({ t: .12 + i * .07, proj: { dmg: 270 / n * m, brk: 9 / n * m, speed: 32, spread: (i - (n - 1) / 2) * .22, size: 2.1 } })) }; }
+    if (color === 1) return { dur: .66, cancel: .52, anim: 'spin', iframe: .3, hits: [.1, .24, .38, .52].map(t => mh(t, 48 * m, 2.4 * m, { range: 5, arc: TAU, fx: 'spin' })) };
+    return { dur: .78, cancel: .62, anim: 'over', lunge: [.1, .3, 1.5], hits: [mh(.36, 170 * m, 11 * m, { range: 5, arc: 2.4, heavy: 1, fx: 'wave' }), { t: .38, proj: { dmg: 70 * m, brk: 3 * m, speed: 30, size: 2.6 } }] };
+  }
+  if (id === 'bow') {
+    if (color === 0) { const n = big ? 7 : 5; return { dur: .5, cancel: .38, anim: 'bow', hits: Array.from({ length: n }, (_, i) => ({ t: .16, proj: { dmg: 56 * m, brk: 2 * m, speed: 42, spread: (i - (n - 1) / 2) * .12 } })) }; }
+    if (color === 1) return { dur: .5, cancel: .38, anim: 'bow', hits: [{ t: .18, proj: { dmg: 125 * m, brk: 5 * m, speed: 40, size: 1.8, color: 0xb79bff, slow: 1.5 + lvl * 1.2 } }] };
+    return { dur: .86, cancel: .72, anim: 'bow', hits: [{ t: .54, proj: { dmg: 285 * m, brk: 12 * m, speed: 80, size: 2, color: 0xffe080, heavy: 1 } }] };
+  }
   if (id === 'rin') {
     if (color === 0) return { dur: .5, cancel: .38, anim: 'thrust', iframe: .3, lunge: [0, .2, 9], hits: [mh(.18, 130 * m, 6 * m, { range: 3.4, arc: 3, heavy: big })],
       start: () => { const p = P.pos.clone().setY(1); for (let i = 0; i < 6; i++) flash(p.clone().addScaledVector(dirOf(P.face), i * 1.4), 0xff4060, 1.4, .25); } };
@@ -745,6 +778,8 @@ function skillAct(id, color, lvl) {
   return { dur: .9, cancel: .72, anim: 'over', lunge: [.15, .45, 3], hits: [mh(.5, 260 * m, 26 * m, { range: 4.2, arc: 2.2, heavy: 1, fx: 'quake' })] };
 }
 function entryAct(id) {
+  if (id === 'fan') return { dur: .6, cancel: .46, anim: 'spin', iframe: .5, lunge: [.02, .3, 5], hits: [mh(.18, 110, 4, { range: 4.4, arc: TAU, fx: 'spin' }), mh(.36, 120, 5, { range: 4.4, arc: TAU, fx: 'spin', heavy: 1 })] };
+  if (id === 'bow') return { dur: .55, cancel: .42, anim: 'bow', iframe: .5, hits: [-1, 0, 1].map(k => ({ t: .2, proj: { dmg: 75, brk: 3, speed: 48, spread: k * .08, size: 1.2 } })) };
   if (id === 'rin') return { dur: .45, cancel: .35, anim: 'thrust', iframe: .5, hits: [{ t: .02, fn: () => {
     const a = angTo(B.pos, P.pos) + rand(-.6, .6); P.pos.copy(B.pos).addScaledVector(dirOf(a), 3.4); P.face = angTo(P.pos, B.pos); flash(P.pos.clone().setY(1), 0xff4060, 3, .25);
   } }, mh(.18, 220, 8, { range: 3.6, arc: 3, heavy: 1 })] };
@@ -763,7 +798,7 @@ function tryAttack() {
   if (!alive() || P.hurtT > 0) { return; }
   if (!canCancel()) { P.buf = 'atk'; P.bufT = .3; return; }
   if (P.act && !P.act.normal) P.combo = P.act.dodge ? P.combo : 0;
-  const a = normalAtk(cur().def.id, P.combo); a.normal = true;
+  const a = normalAtk(kindOf(P.ci), P.combo); a.normal = true;
   startAct(a); P.combo++; sfx('swing');
 }
 function tryDodge() {
@@ -804,11 +839,11 @@ function useOrbAt(i) {
   const c = orbs[i]; let s = i; while (s > 0 && orbs[s - 1] === c) s--;
   let n = 0; while (orbs[s + n] === c && n < 3) n++;
   if (i >= s + n) s = i - n + 1;
-  const d = cur().def;
+  const d = infoOf(P.ci);
   orbFx(s, n, c, d.skills[c]);
   orbs.splice(s, n); renderOrbs();
   cur().energy = Math.min(100, cur().energy + [10, 22, 40][n - 1]);
-  const a = skillAct(d.id, c, n);
+  const a = skillAct(kindOf(P.ci), c, n);
   startAct(a); P.combo = 0;
   sfx('skill'); sfxTone(520 + n * 180); if (n === 3) setTimeout(() => sfxTone(1250), 70);
   if (navigator.vibrate) navigator.vibrate(n === 3 ? [25, 30, 45] : 18);
@@ -831,7 +866,7 @@ function orbFx(s, n, c, name) {
 function tryUlt() {
   const c = cur(); if (!alive() || c.energy < 100 || (P.act && P.act.ult) || B.state === 'dead') return;
   if (/intro|roar/.test(B.state)) return;
-  c.energy = 0; startCine(c.def.id); cutin(c.def.ult, c.def.css); sfx('ult');
+  c.energy = 0; startCine(kindOf(P.ci)); cutin(infoOf(P.ci).ult, c.def.css); sfx('ult');
 }
 function trySwitch(dir, forced) {
   if (!forced && (!alive() || P.switchCD > 0 || (P.act && P.act.ult))) return;
@@ -843,7 +878,7 @@ function trySwitch(dir, forced) {
   P.ci = n; P.switchCD = forced ? 0 : 4; P.shield = 0; P.act = null; P.hurtT = 0; P.combo = 0; P.downT = 0;
   const m = models[n]; m.g.visible = true; m.g.rotation.set(0, P.face, 0);
   refreshSkills(); sfx('switch'); G.stats.switches++;
-  startAct(entryAct(cur().def.id));
+  startAct(entryAct(kindOf(P.ci)));
   dmgNum(P.pos.clone().setY(2.8), cur().def.name + ' 登場', '');
   if (G.hintStep < 4 && G.hintStep >= 3) G.hintStep = 4;
 }
@@ -919,7 +954,7 @@ function fireHit(h) {
     const color = pr.color || col, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false }));
     s.scale.setScalar(.6 * (pr.size || 1));
     const core = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), .65), toneMapped: false })); core.scale.setScalar(pr.size || 1);
-    const obj = new THREE.Group(), tp = models[P.ci].tips && models[P.ci].tips[pr.gun || 0]; obj.add(s, core);
+    const obj = new THREE.Group(), tl = models[P.ci].char.tipsO || (models[P.ci].char.kind ? null : models[P.ci].tips), tp = tl && tl[pr.gun || 0]; obj.add(s, core);
     if (tp) { tp.getWorldPosition(obj.position); obj.position.y = clamp(obj.position.y, 1.1, 1.8); } else obj.position.copy(P.pos).addScaledVector(fwd, .7).setY(1.35);
     obj.rotation.y = ang; scene.add(obj);
     projs.push({ obj, vel: dirOf(ang).multiplyScalar(pr.speed), life: 1.2, pr, color });
@@ -1018,6 +1053,7 @@ function updatePlayer(dt) {
   let lx = 0, rx = 0, la = 0, ra = 0, raz = 0, laz = 0, tw = 0, lean = 0, spinY = 0, el = null, er = null, aimK = 0;
   const gou = c.def.id === 'gou'; P.recoil = Math.max(0, (P.recoil || 0) - dt * 6);
   if (anim === 'shoot' || anim === 'aim') { ra = la = -1.5 - P.recoil * .22; laz = .1; raz = -.1; tw = 0; lean = anim === 'aim' ? .12 : .05; lx = -.35; rx = .4; el = er = -.06; aimK = 1; if (anim === 'aim' && P.act.t < P.act.hits[0].t) { la = -1.35; laz = .55; el = -.5; if (Math.random() < dt * 25) { m.tips[1].getWorldPosition(V_); flash(V_, 0x9a7020, .4 + P.act.t * 1.6, .12); } } }
+  else if (anim === 'bow') { tw = -.85; lx = -.35; rx = .4; lean = .02; }
   else if (anim === 'run') { lx = sw * .8; rx = -sw * .8; la = -sw * .7; ra = sw * .5 - .3; lean = .18; }
   else if (anim === 'idle') { ra = -.2 + Math.sin(G.t * 2) * .05; la = Math.sin(G.t * 2) * .05; }
   else if (anim === 'slashR') { ra = lerp(-1.6, -.6, ease); raz = lerp(1.4, -1.2, ease); tw = lerp(.7, -.6, ease); lx = .3; rx = -.3; }
@@ -1044,8 +1080,9 @@ function updatePlayer(dt) {
     P.drawT = P.act && !P.act.dodge ? 1.2 : (P.drawT || 0) - dt; m.setDrawn(P.drawT > 0 && (!run || P.drawT > .9)); // 打完一會兒收刀
   }
   { // 武器出鞘時由武器帶手；射擊、閃避、受擊維持原本的關節動作
-    const H = HOLD[c.def.id], drawn = P.drawT > 0 && (anim !== 'run' || P.drawT > .9); let sp = null, rate = 26;
-    if (drawn && c.def.id !== 'vera' && SWING[anim]) sp = swingAt(anim, ease); else if (drawn && anim === 'idle') { sp = H.fight; rate = 12; } else if (drawn && anim === 'run') { sp = H.run || null; rate = 14; }
+    const kd = kindOf(P.ci), H = HOLD[kd], drawn = P.drawT > 0 && (anim !== 'run' || P.drawT > .9); let sp = null, rate = 26;
+    m.char.draw = anim === 'bow' && P.act.t < P.act.hits[0].t ? 1 : 0; m.head.rotation.y = lerp(m.head.rotation.y, anim === 'bow' ? .85 : 0, k);
+    if (drawn && anim === 'bow') { sp = H.fight; rate = 40; } else if (drawn && kd !== 'vera' && kd !== 'bow' && SWING[anim]) { sp = swingAt(anim, ease); if (kd === 'fan') delete sp.R; } else if (drawn && anim === 'idle') { sp = H.idle || H.fight; rate = 12; } else if (drawn && anim === 'run') { sp = H.run || null; rate = 14; }
     m.char.hold(sp, rate);
   }
   m.g.position.y = anim === 'run' ? Math.abs(sw) * .08 : 0;
@@ -1054,7 +1091,7 @@ function updatePlayer(dt) {
   const sway = Math.sin(G.t * 7), spd = moving || (P.act && (P.act.dodge || P.act.lunge)) ? 1 : 0;
   m.tails.forEach((t, i) => { const q = t.userData.k || 1; t.rotation.x = lerp(t.rotation.x, t.userData.base + (spd * .55 + sway * (.06 + spd * .1) * (i % 2 ? 1 : -1)) * q, Math.min(1, dt * 8)); });
   m.head.rotation.x = anim === 'idle' ? Math.sin(G.t * 2) * .03 : 0;
-  updateTrail(m, !!(P.act && !P.act.dodge && c.def.id !== 'vera' && /slash|over|spin|thrust/.test(P.act.anim)));
+  updateTrail(m, !!(P.act && !P.act.dodge && !/vera|bow/.test(kindOf(P.ci)) && /slash|over|spin|thrust/.test(P.act.anim)));
 }
 
 /* ================= 鏡頭 ================= */
@@ -1189,9 +1226,11 @@ refreshQ();
 const SHOW_POS = [new V3(-.95, 0, 12.1), new V3(0, 0, 11.75), new V3(.98, 0, 12.1)], titleLight = new THREE.PointLight(0xfff0e6, 0, 9, 1.5);
 titleLight.position.set(-.8, 2.1, 15.2); scene.add(titleLight);
 /* ---- 角色造型：單獨看一名角色，可旋轉、縮放、換服裝與動作 ---- */
-const SHOW = { on: false, i: 0, yaw: 0, vyaw: 0, zoom: 0, z: 0, pose: 0, k: 0, ptr: new Map(), pinch: 0, tap: 0 };
+const SHOW = { on: false, tab: 'skin', i: 0, yaw: 0, vyaw: 0, zoom: 0, z: 0, pose: 0, k: 0, ptr: new Map(), pinch: 0, tap: 0 };
 /* 握持姿勢：[位置, 方向, 上方]，原點在兩肩中點（公尺），+x 是持武器的那隻手、+z 是正前方；hip = [骨盆轉, 傾, 側移] */
 const HOLD = {
+  fan: { ready: { L: [[.09, -.34, .3], [-.3, .93, .2], [1, .2, .1]], hip: [.1, -.05, .012] }, fight: { L: [[.3, -.02, .3], [.42, .8, .3], [.85, -.45, -.1]], hip: [.3, 0, 0] }, run: { L: [[.26, -.34, .06], [.35, .1, -.9], [1, 0, .3]] } },
+  bow: { ready: { L: [[.27, -.3, .24], [.12, .98, .12], [.35, -.1, .95]], hip: [-.1, .05, -.012] }, idle: { L: [[.27, -.24, .28], [.1, .98, .12], [.4, 0, .9]], hip: [-.2, 0, 0] }, fight: { L: [[.515, .0, .3], [.1, 1, 0], [.75, 0, .66]], R: [[.15, .035, .02], [.1, 1, 0], [.75, 0, .66]], hip: [-.35, 0, 0] }, run: { L: [[.3, -.36, .06], [.3, .2, .95], [.3, -1, .1]] } },
   rin: { ready: { L: [[.03, -.27, .28], [-.7, .5, .5]], R: 'two', hip: [.12, -.05, .012] }, fight: { L: [[.2, -.02, .2], [-.93, -.1, .34]], R: 'two', hip: [.35, 0, 0] }, run: { L: [[.24, -.4, .02], [.45, -.3, -.84]] } },
   vera: { ready: { R: [[-.16, .03, .21], [.03, .97, .22], [0, .2, -1]], L: [[.25, -.4, .14], [.28, -.8, .5], [.1, .5, .8]], hip: [-.1, .06, -.014] }, fight: { L: [[.1, -.03, .46], [-.06, .02, 1], [0, 1, 0]], R: [[-.14, -.12, .32], [-.12, .1, 1], [-.35, 1, 0]], hip: [.2, 0, 0] } },
   gou: { ready: { L: [[.17, -.24, .28], [.12, .52, -.85], [0, .7, .7]], hip: [0, -.03, .01] }, fight: { L: [[.1, -.23, .34], [.78, .46, .42]], R: 'two', hip: [.25, 0, 0] } }
@@ -1208,6 +1247,8 @@ const SWING = {
 function swingAt(anim, t) { const K = SWING[anim]; if (!K) return null; const i = t < .5 ? 0 : 1, f = (t - i * .5) * 2, mix = (a, b) => a.map((v, n) => v + (b[n] - v) * f); return { L: [mix(K[i][0], K[i + 1][0]), mix(K[i][1], K[i + 1][1])], R: 'two' }; }
 // legs = [左腳前後, 右腳前後, 重心下沉]；lz/rz 腿左右、tw 轉身、hz 歪頭
 const SHOW_POSE = {
+  fan: [{ legs: [.1, -.08, .015], lz: -.01, rz: .03, tw: .1, hz: -.05, ar: .1, er: -.5 }, { legs: [.24, -.24, .07], tw: -.2, lz: -.04, rz: .08, ar: .5, er: -.7 }],
+  bow: [{ legs: [-.02, .1, .012], lz: .03, rz: -.02, tw: -.08, hz: .04 }, { legs: [.24, -.22, .05], lz: -.03, rz: .06, tw: -.85 }],
   rin: [{ legs: [.12, -.1, .02], lz: -.02, rz: .05, tw: .16, ar: -.4, er: -.6, al: -.4, el: -.6 }, { legs: [.25, -.27, .08], tw: .3, lz: -.05, rz: .1, lean: .1, ar: -.6, er: -.9, al: -.6, el: -.9 }],
   vera: [{ legs: [-.02, .09, .012], lz: .03, rz: -.02, tw: -.1, hz: .05 }, { legs: [.22, -.2, .06], lz: -.04, rz: .08, tw: .2, lean: .06 }],
   gou: [{ legs: [.05, -.05, .01], lz: -.1, rz: .1, al: .1, el: -.35 }, { legs: [.24, -.22, .08], tw: .25, lz: -.12, rz: .14, lean: .12 }]
@@ -1217,16 +1258,25 @@ const STAND = { // 站姿：重心放在一條腿上，另一腿微彎，不要�
   vera: { hip: [-.06, .055, -.016], legs: [-.01, .1, .012], lz: .04, rz: -.03, ar: -.02, er: -.3, al: .05, el: -.22, hz: .04 },
   gou: { hip: [0, 0, 0], legs: [.03, -.03, .004], lz: -.07, rz: .07, ar: .02, er: -.3, al: .02, el: -.3 }
 };
+function setTeam(n, def) { // 把第 n 位換成 def
+  hideModel(models[n]); CHARS[n] = def; localStorage.setItem('echo-team', CHARS.map(c => c.id).join(',')); models[n] = wear(def, skinOf(def.id)); idleScene(); fillSquad();
+}
+function fillSquad() { $('squad').innerHTML = CHARS.map((c, i) => `<div style="--c:${c.css}"><b>${c.name}</b>${c.title.replace('·', ' · ')}<br>${infoOf(i).desc}</div>`).join(''); }
+function idleScene() { reset(); B.state = 'idle'; bossM.g.position.y = 0; bossPoseSet('idle'); models[0].g.visible = false; }
 function openShow() { SHOW.on = true; SHOW.dye = false; SHOW.yaw = SHOW.vyaw = SHOW.zoom = SHOW.z = 0; $('title').classList.add('hidden'); $('show').classList.remove('hidden'); fillShow(); }
-function closeShow() { SHOW.on = false; models.forEach(m => { m.char.hold(null, 60); m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0; m.head.rotation.z = 0; }); SHOW.ptr.clear(); bossM.g.visible = true; models.forEach(m => m.setDrawn(false)); $('show').classList.add('hidden'); $('title').classList.remove('hidden'); }
+function closeShow() { SHOW.on = false; Object.values(wardrobe).forEach(m => { hideModel(m); m.char.draw = 0; m.head.rotation.y = 0; m.char.hold(null, 60); m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0; m.head.rotation.z = 0; }); SHOW.ptr.clear(); bossM.g.visible = true; models.forEach(m => m.setDrawn(false)); $('show').classList.add('hidden'); $('title').classList.remove('hidden'); }
 const DYE_PAL = ['#faf9fc', '#b9bcc8', '#5d606e', '#1f1f27', '#d42c3c', '#f08a9c', '#f2b8c6', '#e8762c', '#f0c040', '#f3e6c4', '#5fae5a', '#1f6b52', '#58c4c8', '#3a78d8', '#262c4e', '#7c4fc0'];
 function fillShow() {
-  const c = CHARS[SHOW.i], cur = skinOf(c.id); $('show').style.setProperty('--c', c.css); $('showName').textContent = c.name; $('showTitle').textContent = c.title;
+  const c = ROSTER[SHOW.i], cur = skinOf(c.id), vm = wear(c, cur), slot = CHARS.indexOf(c); $('show').style.setProperty('--c', c.css); $('showName').textContent = c.name; $('showTitle').textContent = c.title + (slot < 0 ? '' : '　出戰中');
   const list = (el, items, on, act) => { el.innerHTML = ''; items.forEach((t, k) => { const b = document.createElement('button'); b.textContent = t; b.className = on(k) ? 'on' : ''; b.onclick = () => { act(k); fillShow(); }; el.appendChild(b); }); };
-  list($('showL'), CHARS.map(x => x.name), k => k === SHOW.i, k => { if (k !== SHOW.i) { SHOW.i = k; SHOW.yaw = 0; } });
-  list($('showSkins'), SKINS[c.id].map(x => x[1]), k => SKINS[c.id][k][0] === cur, k => { models[SHOW.i] = dress(SHOW.i, SKINS[c.id][k][0]); });
+  $('showTeam').classList.toggle('hidden', slot >= 0); if (slot < 0) list($('teamRow'), CHARS.map(x => x.name), () => false, k => setTeam(k, c));
+  list($('showL'), ROSTER.map(x => x.name), k => k === SHOW.i, k => { if (k !== SHOW.i) { SHOW.i = k; SHOW.yaw = 0; } });
+  const TABS = [['skin', '服裝', SKINS], ['hair', '髮型', HAIRS], ['wpn', '武器', WEAPONS]], tab = TABS.find(t => t[0] === SHOW.tab), L = tab[2][c.id];
+  list($('showTabs'), TABS.map(t => t[1]), k => TABS[k] === tab, k => { SHOW.tab = TABS[k][0]; if (SHOW.tab === 'wpn' && !SHOW.pose) SHOW.pose = 1; });
+  if (SHOW.tab === 'skin') list($('showSkins'), L.map(x => x[1]), k => L[k][0] === cur, k => { wear(c, L[k][0]); });
+  else list($('showSkins'), L.map(x => x[1]), k => L[k][0] === partOf(c.id, SHOW.tab), k => { localStorage.setItem(PART[SHOW.tab][0] + c.id, L[k][0]); wearParts(vm, c.id); fillSquad(); });
   const key = c.id + '/' + cur, reg = DYES[key]; if (!reg) SHOW.dye = false;
-  $('show').classList.toggle('dye', !!SHOW.dye); $('btnDye').classList.toggle('hidden', !reg); $('showMain').classList.toggle('hidden', !!SHOW.dye); $('showDye').classList.toggle('hidden', !SHOW.dye);
+  $('show').classList.toggle('dye', !!SHOW.dye); $('btnDye').classList.toggle('hidden', !reg || SHOW.tab !== 'skin'); $('showMain').classList.toggle('hidden', !!SHOW.dye); $('showDye').classList.toggle('hidden', !SHOW.dye);
   if (SHOW.dye) {
     if (!reg.some(r => r[0] === SHOW.reg)) SHOW.reg = reg[0][0]; const R = reg.find(r => r[0] === SHOW.reg), now = dyeOf(key, R[0]) || R[3], box = $('dyeRegs'), pal = $('dyePal'); box.innerHTML = pal.innerHTML = '';
     for (const r of reg) { const b = document.createElement('button'), i = document.createElement('i'); i.style.background = dyeOf(key, r[0]) || r[3]; b.append(i, r[1]); b.className = r === R ? 'on' : ''; b.onclick = () => { SHOW.reg = r[0]; fillShow(); }; box.appendChild(b); }
@@ -1246,17 +1296,17 @@ function fillShow() {
   $('btnShow').onclick = openShow; $('showBack').onclick = closeShow;
 }
 function showFrame(now) {
-  const t = now / 1000, m = models[SHOW.i], id = CHARS[SHOW.i].id, q = SHOW.pose ? SHOW_POSE[id][SHOW.pose - 1] : STAND[id], v = k => q[k] || 0, br = Math.sin(t * 2);
+  const t = now / 1000, def = ROSTER[SHOW.i], m = wardrobe[def.id + '/' + skinOf(def.id)] || wear(def, skinOf(def.id)), id = m.char.kind || def.id, sid = def.stand || def.id, q = SHOW.pose ? SHOW_POSE[id][SHOW.pose - 1] : STAND[sid], v = k => q[k] || 0, br = Math.sin(t * 2);
   if (!SHOW.ptr.size) { SHOW.yaw += SHOW.vyaw; SHOW.vyaw *= .93; } else SHOW.vyaw *= .6;
-  m.char.hold(SHOW.pose ? HOLD[id][SHOW.pose === 1 ? 'ready' : 'fight'] : null); m.char.hip = SHOW.pose ? null : STAND[id].hip; m.char.flat = .9; if (q.legs) { const [a, b] = m.char.legs(...q.legs); q.lx = a[0]; q.kl = a[1]; q.rx = b[0]; q.kr = b[1]; }
+  m.char.hold(SHOW.pose ? HOLD[id][SHOW.pose === 1 ? 'ready' : 'fight'] : null); m.char.draw = SHOW.pose === 2 ? 1 : 0; m.char.hip = SHOW.pose ? null : STAND[sid].hip; m.char.flat = .9; if (q.legs) { const [a, b] = m.char.legs(...q.legs); q.lx = a[0]; q.kl = a[1]; q.rx = b[0]; q.kr = b[1]; }
   SHOW.z += (SHOW.zoom - SHOW.z) * .15; titleLight.intensity = .3; bossM.g.visible = false;
-  models.forEach(x => { x.g.visible = x === m && texReady(m); }); m.g.position.set(0, 0, 12); m.g.rotation.set(0, SHOW.yaw, 0); m.setDrawn(SHOW.pose > 0);
+  Object.values(wardrobe).forEach(x => { x.g.visible = x === m && texReady(m); }); m.g.position.set(0, 0, 12); m.g.rotation.set(0, SHOW.yaw, 0); m.setDrawn(SHOW.pose > 0);
   const e = (o, k, to) => { o[k] += (to - o[k]) * .18; };
   e(m.torso.rotation, 'x', v('lean') + .025 * br); e(m.torso.rotation, 'y', v('tw')); m.torso.rotation.z = 0; e(m.head.rotation, 'x', .03 * br - v('lean')); e(m.head.rotation, 'y', -v('tw')); e(m.head.rotation, 'z', v('hz'));
   e(m.armR.rotation, 'x', v('ar') + br * .02); e(m.armL.rotation, 'x', v('al') - br * .02); for (const a of [m.armL, m.armR]) { a.rotation.y = 0; e(a.rotation, 'z', 0); }
   e(m.elbowR.rotation, 'x', v('er') || -.1); e(m.elbowL.rotation, 'x', v('el') || -.1); e(m.legL.rotation, 'x', v('lx')); e(m.legR.rotation, 'x', v('rx')); e(m.kneeL.rotation, 'x', v('kl')); e(m.kneeR.rotation, 'x', v('kr')); e(m.legL.rotation, 'z', v('lz')); e(m.legR.rotation, 'z', v('rz'));
   m.spL.rotation.z = -m.spread; m.spR.rotation.z = m.spread; m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.2 + k) * .06 * (tl.userData.k || 1) - clamp(Math.abs(SHOW.vyaw) * 2, 0, .25) * (tl.userData.k || 1));
-  const H = [1.87, 1.92, 2.06][SHOW.i], z = SHOW.z, d = lerp(H * 2.15, 1.25, z), y = lerp(H * .5, H * .875, z);
+  const H = ({ vera: 1.92, gou: 2.06 }[def.id] || 1.87), z = SHOW.z, d = lerp(H * 2.15, 1.25, z), y = lerp(H * .5, H * .875, z);
   camera.position.set(0, y + lerp(.12, .02, z), 12 + d); camera.lookAt(0, y, 12); if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
 }
 function titleShowcase(now) {
@@ -1271,7 +1321,7 @@ function titleShowcase(now) {
     m.g.rotation.set(0, angTo(m.g.position, camP) + (i - 1) * .25, 0);
     const br = Math.sin(t * 2 + i);
     m.torso.rotation.set(.03 * br, 0, 0); m.head.rotation.set(.04 * br, Math.sin(t * .7 + i) * .15, 0);
-    const sd = STAND[CHARS[i].id], lg = m.char.legs(...sd.legs); m.char.hold(null); m.char.hip = sd.hip; m.char.flat = .9; m.legL.rotation.set(lg[0][0], 0, sd.lz); m.legR.rotation.set(lg[1][0], 0, sd.rz);
+    const sd = STAND[CHARS[i].stand || CHARS[i].id], lg = m.char.legs(...sd.legs); m.char.hold(null); m.char.hip = sd.hip; m.char.flat = .9; m.legL.rotation.set(lg[0][0], 0, sd.lz); m.legR.rotation.set(lg[1][0], 0, sd.rz);
     const pose = [[0, 0, 0], [0, 0, 0], [0, 0, 0]][i];
     m.armR.rotation.set(pose[0] + br * .03, 0, pose[2]); m.armL.rotation.set(pose[1] + br * .03, 0, 0);
     m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.5 + k) * .08 * (tl.userData.k || 1));
@@ -1279,6 +1329,6 @@ function titleShowcase(now) {
   });
 }
 
-reset(); B.state = 'idle'; bossM.g.position.y = 0; bossPoseSet('idle'); models[0].g.visible = false;
+idleScene(); fillSquad();
 requestAnimationFrame(loop);
 window.ECHO = { sim(sec) { for (let i = 0; i < sec * 60; i++) frame(last + 1000 / 60); last = performance.now(); }, get G() { return G; }, get P() { return P; }, get B() { return B; }, get CH() { return CH; }, get orbs() { return orbs; }, get tells() { return tells; }, inTell, addOrb, hitBoss, startGame };
