@@ -294,7 +294,21 @@ function rbox(w, h, d, r) {
   g.computeVertexNormals(); return g;
 }
 /* ---- 角色模型在 js/rin.js、js/vera.js、js/gou.js，BOSS 在 js/bear.js ---- */
-const makeChar = def => ({ rin: makeRin, vera: makeVera, gou: makeGou })[def.id](def);
+const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou })[def.id](def, skin);
+/* ---- 服裝：第一次換上時才建立模型，之後留著重複用；選擇記在瀏覽器裡 ---- */
+const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']] };
+const skinOf = id => { const s = localStorage.getItem('echo-skin-' + id); return SKINS[id].some(x => x[0] === s) ? s : 'base'; };
+const wardrobe = {};
+// 貼圖是非同步解碼的：還沒好之前先不顯示，免得閃一下全黑
+function texReady(m) {
+  if (m.texOK) return true; let ok = true;
+  m.g.traverse(o => { for (const t of [].concat(o.material || [])) if (t.map && !(t.map.image && (t.map.image.width || t.map.image.videoWidth))) ok = false; });
+  return m.texOK = ok;
+}
+function dress(i, skin) {
+  const def = CHARS[i], key = def.id + '/' + skin, old = models && models[i]; localStorage.setItem('echo-skin-' + def.id, skin);
+  const m = wardrobe[key] || (wardrobe[key] = makeChar(def, skin)); m.skin = skin; if (old && old !== m) { old.g.visible = false; old.trail.pts.length = 0; old.trail.mesh.visible = false; } return m;
+}
 
 /* ---- 武器拖尾與殘影 ---- */
 const TRAIL_N = 14;
@@ -331,7 +345,7 @@ function ghost(m, color) {
 let MODE = 'title', DIFF = 'normal';
 const ORB_MAX = 8, ORB_CLS = ['r', 'b', 'y'], ORB_HEX = [0xff3050, 0x2fa8ff, 0xffbf1f];
 let G, P, B, CH, orbs, tells, projs, models, bossM;
-models = CHARS.map(makeChar);
+models = CHARS.map((c, i) => dress(i, skinOf(c.id)));
 bossM = makeBoss();
 
 function reset() {
@@ -987,7 +1001,7 @@ function updatePlayer(dt) {
   if (d < minD && bossM.g.position.y < 2) { const pushDir = new V3(P.pos.x - B.pos.x, 0, P.pos.z - B.pos.z); if (pushDir.lengthSq() < .001) pushDir.set(0, 0, 1); pushDir.setLength(minD); P.pos.set(B.pos.x + pushDir.x, 0, B.pos.z + pushDir.z); }
   const r = Math.hypot(P.pos.x, P.pos.z); if (r > ARENA_R) P.pos.multiplyScalar(ARENA_R / r);
   // 動畫
-  m.g.position.set(P.pos.x, 0, P.pos.z); m.g.rotation.y = P.face;
+  m.g.position.set(P.pos.x, 0, P.pos.z); m.g.rotation.y = P.face; m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0;
   P.runT += moving ? dt * 13 : 0;
   const anim = P.hurtT > 0 ? 'hurt' : P.act ? P.act.anim : moving ? 'run' : 'idle';
   const p = P.act ? clamp(P.act.t / Math.max(.01, P.act.hits.length && P.act.hits[0].t ? P.act.hits[0].t * 1.6 : P.act.dur), 0, 1) : 0;
@@ -1005,6 +1019,7 @@ function updatePlayer(dt) {
   else if (anim === 'guard') { ra = -1.2; la = -1.2; lean = -.1; }
   else if (anim === 'dodge') { lean = .7; lx = -.8; rx = .8; la = .6; ra = .6; }
   else if (anim === 'hurt') { lean = -.4; la = .4; ra = .4; }
+  let bk = null; if (anim === 'idle' && P.drawT > 0) { const g = m.char.legs(.2, -.2, .06); lx = g[0][0]; rx = g[1][0]; bk = [g[0][1], g[1][1]]; }
   const k = Math.min(1, dt * 22);
   m.legL.rotation.x = lerp(m.legL.rotation.x, lx, k); m.legR.rotation.x = lerp(m.legR.rotation.x, rx, k);
   m.armL.rotation.x = lerp(m.armL.rotation.x, la, k); m.armR.rotation.x = lerp(m.armR.rotation.x, ra, k);
@@ -1015,9 +1030,14 @@ function updatePlayer(dt) {
   m.torso.rotation.y = lerp(m.torso.rotation.y, tw + spinY, spinY ? 1 : k); m.torso.rotation.x = lerp(m.torso.rotation.x, lean, k);
   {
     const c = Math.cos(P.runT), run = anim === 'run', bent = anim === 'idle' ? .04 : .35;
-    m.kneeL.rotation.x = lerp(m.kneeL.rotation.x, run ? .2 + 1.2 * Math.max(0, -c) : lx > 0 ? bent : bent * 1.4, k); m.kneeR.rotation.x = lerp(m.kneeR.rotation.x, run ? .2 + 1.2 * Math.max(0, c) : rx > 0 ? bent : bent * 1.4, k);
+    m.kneeL.rotation.x = lerp(m.kneeL.rotation.x, bk ? bk[0] : run ? .2 + 1.2 * Math.max(0, -c) : lx > 0 ? bent : bent * 1.4, k); m.kneeR.rotation.x = lerp(m.kneeR.rotation.x, bk ? bk[1] : run ? .2 + 1.2 * Math.max(0, c) : rx > 0 ? bent : bent * 1.4, k);
     m.elbowL.rotation.x = lerp(m.elbowL.rotation.x, el !== null ? el : run ? -1.1 : anim === 'idle' ? -.15 : -.7, k); m.elbowR.rotation.x = lerp(m.elbowR.rotation.x, er !== null ? er : run ? -1.1 : anim === 'guard' ? -1 : -.18, k);
     P.drawT = P.act && !P.act.dodge ? 1.2 : (P.drawT || 0) - dt; m.setDrawn(P.drawT > 0 && (!run || P.drawT > .9)); // 打完一會兒收刀
+  }
+  { // 武器出鞘時由武器帶手；射擊、閃避、受擊維持原本的關節動作
+    const H = HOLD[c.def.id], drawn = P.drawT > 0 && (anim !== 'run' || P.drawT > .9); let sp = null, rate = 26;
+    if (drawn && c.def.id !== 'vera' && SWING[anim]) sp = swingAt(anim, ease); else if (drawn && anim === 'idle') { sp = H.fight; rate = 12; } else if (drawn && anim === 'run') { sp = H.run || null; rate = 14; }
+    m.char.hold(sp, rate);
   }
   m.g.position.y = anim === 'run' ? Math.abs(sw) * .08 : 0;
   m.g.visible = true;
@@ -1051,7 +1071,7 @@ function setPause(on) {
   MODE = on ? 'pause' : 'play'; $('pause').classList.toggle('hidden', !on);
 }
 function startGame(diff) {
-  DIFF = diff; reset(); MODE = 'play';
+  if (SHOW.on) closeShow(); bossM.g.visible = true; DIFF = diff; reset(); MODE = 'play';
   $('title').classList.add('hidden'); $('end').classList.add('hidden'); $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   G.hintStep = 0; sfx('switch');
   models.forEach((m, i) => { m.g.visible = i === 0; m.g.rotation.set(0, P.face, 0); });
@@ -1159,7 +1179,68 @@ refreshQ();
 /* ================= 標題畫面角色展示 ================= */
 const SHOW_POS = [new V3(-.95, 0, 12.1), new V3(0, 0, 11.75), new V3(.98, 0, 12.1)], titleLight = new THREE.PointLight(0xfff0e6, 0, 9, 1.5);
 titleLight.position.set(-.8, 2.1, 15.2); scene.add(titleLight);
+/* ---- 角色造型：單獨看一名角色，可旋轉、縮放、換服裝與動作 ---- */
+const SHOW = { on: false, i: 0, yaw: 0, vyaw: 0, zoom: 0, z: 0, pose: 0, k: 0, ptr: new Map(), pinch: 0, tap: 0 };
+/* 握持姿勢：[位置, 方向, 上方]，原點在兩肩中點（公尺），+x 是持武器的那隻手、+z 是正前方；hip = [骨盆轉, 傾, 側移] */
+const HOLD = {
+  rin: { ready: { L: [[.03, -.27, .28], [-.7, .5, .5]], R: 'two', hip: [.12, -.05, .012] }, fight: { L: [[.2, -.02, .2], [-.93, -.1, .34]], R: 'two', hip: [.35, 0, 0] }, run: { L: [[.24, -.4, .02], [.45, -.3, -.84]] } },
+  vera: { ready: { R: [[-.16, .03, .21], [.03, .97, .22], [0, .2, -1]], L: [[.25, -.4, .14], [.28, -.8, .5], [.1, .5, .8]], hip: [-.1, .06, -.014] }, fight: { L: [[.1, -.03, .46], [-.06, .02, 1], [0, 1, 0]], R: [[-.14, -.12, .32], [-.12, .1, 1], [-.35, 1, 0]], hip: [.2, 0, 0] } },
+  gou: { ready: { L: [[.17, -.24, .28], [.12, .52, -.85], [0, .7, .7]], hip: [0, -.03, .01] }, fight: { L: [[.1, -.23, .34], [.78, .46, .42]], R: 'two', hip: [.25, 0, 0] } }
+};
+// 揮砍：起手 → 中段 → 收尾，武器帶著雙手走
+const SWING = {
+  slashR: [[[.22, .02, .12], [.7, .55, -.45]], [[.08, -.12, .36], [.35, 0, .95]], [[-.12, -.26, .26], [-.85, -.35, .35]]],
+  slashL: [[[-.1, -.02, .22], [-.75, .5, -.3]], [[.02, -.1, .36], [-.3, 0, .95]], [[.26, -.2, .24], [.9, -.2, .3]]],
+  over: [[[.03, .2, .12], [0, .45, -.9]], [[.03, .05, .37], [0, .6, .8]], [[.03, -.36, .3], [0, -.35, .93]]],
+  thrust: [[[.1, -.16, .2], [0, .02, 1]], [[.05, -.1, .4], [0, .02, 1]], [[.05, -.1, .43], [0, .02, 1]]],
+  spin: [[[.28, -.12, .24], [.95, 0, .3]], [[.28, -.12, .24], [.95, 0, .3]], [[.28, -.12, .24], [.95, 0, .3]]],
+  guard: [[[.07, -.3, .32], [-.2, .95, .1]], [[.07, -.3, .32], [-.2, .95, .1]], [[.07, -.3, .32], [-.2, .95, .1]]]
+};
+function swingAt(anim, t) { const K = SWING[anim]; if (!K) return null; const i = t < .5 ? 0 : 1, f = (t - i * .5) * 2, mix = (a, b) => a.map((v, n) => v + (b[n] - v) * f); return { L: [mix(K[i][0], K[i + 1][0]), mix(K[i][1], K[i + 1][1])], R: 'two' }; }
+// legs = [左腳前後, 右腳前後, 重心下沉]；lz/rz 腿左右、tw 轉身、hz 歪頭
+const SHOW_POSE = {
+  rin: [{ legs: [.12, -.1, .02], lz: -.02, rz: .05, tw: .16, ar: -.4, er: -.6, al: -.4, el: -.6 }, { legs: [.25, -.27, .08], tw: .3, lz: -.05, rz: .1, lean: .1, ar: -.6, er: -.9, al: -.6, el: -.9 }],
+  vera: [{ legs: [-.02, .09, .012], lz: .03, rz: -.02, tw: -.1, hz: .05 }, { legs: [.22, -.2, .06], lz: -.04, rz: .08, tw: .2, lean: .06 }],
+  gou: [{ legs: [.05, -.05, .01], lz: -.1, rz: .1, al: .1, el: -.35 }, { legs: [.24, -.22, .08], tw: .25, lz: -.12, rz: .14, lean: .12 }]
+};
+const STAND = { // 站姿：重心放在一條腿上，另一腿微彎，不要像立正
+  rin: { hip: [.06, -.055, .016], legs: [.1, -.01, .012], lz: .035, rz: -.045, ar: .06, er: -.22, al: .04, el: -.3, hz: -.04 },
+  vera: { hip: [-.06, .055, -.016], legs: [-.01, .1, .012], lz: .04, rz: -.03, ar: -.02, er: -.3, al: .05, el: -.22, hz: .04 },
+  gou: { hip: [0, 0, 0], legs: [.03, -.03, .004], lz: -.07, rz: .07, ar: .02, er: -.3, al: .02, el: -.3 }
+};
+function openShow() { SHOW.on = true; SHOW.yaw = SHOW.vyaw = SHOW.zoom = SHOW.z = 0; $('title').classList.add('hidden'); $('show').classList.remove('hidden'); fillShow(); }
+function closeShow() { SHOW.on = false; models.forEach(m => { m.char.hold(null, 60); m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0; m.head.rotation.z = 0; }); SHOW.ptr.clear(); bossM.g.visible = true; models.forEach(m => m.setDrawn(false)); $('show').classList.add('hidden'); $('title').classList.remove('hidden'); }
+function fillShow() {
+  const c = CHARS[SHOW.i], cur = skinOf(c.id); $('show').style.setProperty('--c', c.css); $('showName').textContent = c.name; $('showTitle').textContent = c.title;
+  const list = (el, items, on, act) => { el.innerHTML = ''; items.forEach((t, k) => { const b = document.createElement('button'); b.textContent = t; b.className = on(k) ? 'on' : ''; b.onclick = () => { act(k); fillShow(); }; el.appendChild(b); }); };
+  list($('showL'), CHARS.map(x => x.name), k => k === SHOW.i, k => { if (k !== SHOW.i) { SHOW.i = k; SHOW.yaw = 0; } });
+  list($('showSkins'), SKINS[c.id].map(x => x[1]), k => SKINS[c.id][k][0] === cur, k => { models[SHOW.i] = dress(SHOW.i, SKINS[c.id][k][0]); });
+  [...$('showPose').children].forEach((b, k) => { b.className = k === SHOW.pose ? 'on' : ''; b.onclick = () => { SHOW.pose = k; fillShow(); }; });
+}
+{
+  const el = $('show'), dist = () => { const [a, b] = [...SHOW.ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, end = e => { SHOW.ptr.delete(e.pointerId); };
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; SHOW.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { el.setPointerCapture(e.pointerId); } catch (_) {} if (SHOW.ptr.size === 2) SHOW.pinch = dist(); const t = performance.now(); if (SHOW.ptr.size === 1) { if (t - SHOW.tap < 300) { SHOW.yaw = SHOW.vyaw = SHOW.zoom = 0; } SHOW.tap = t; } });
+  el.addEventListener('pointermove', e => { const p = SHOW.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY; if (SHOW.ptr.size === 1) { SHOW.yaw += dx * .01; SHOW.vyaw = clamp(dx * .01, -.09, .09); if (Math.abs(dx) > 3) SHOW.tap = 0; } else if (SHOW.ptr.size === 2) { const d = dist(); SHOW.zoom = clamp(SHOW.zoom + (d - SHOW.pinch) * .005, 0, 1); SHOW.pinch = d; } });
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', e => { e.preventDefault(); SHOW.zoom = clamp(SHOW.zoom - Math.sign(e.deltaY) * .12, 0, 1); }, { passive: false });
+  $('btnShow').onclick = openShow; $('showBack').onclick = closeShow;
+}
+function showFrame(now) {
+  const t = now / 1000, m = models[SHOW.i], id = CHARS[SHOW.i].id, q = SHOW.pose ? SHOW_POSE[id][SHOW.pose - 1] : STAND[id], v = k => q[k] || 0, br = Math.sin(t * 2);
+  if (!SHOW.ptr.size) { SHOW.yaw += SHOW.vyaw; SHOW.vyaw *= .93; } else SHOW.vyaw *= .6;
+  m.char.hold(SHOW.pose ? HOLD[id][SHOW.pose === 1 ? 'ready' : 'fight'] : null); m.char.hip = SHOW.pose ? null : STAND[id].hip; m.char.flat = .9; if (q.legs) { const [a, b] = m.char.legs(...q.legs); q.lx = a[0]; q.kl = a[1]; q.rx = b[0]; q.kr = b[1]; }
+  SHOW.z += (SHOW.zoom - SHOW.z) * .15; titleLight.intensity = .3; bossM.g.visible = false;
+  models.forEach(x => { x.g.visible = x === m && texReady(m); }); m.g.position.set(0, 0, 12); m.g.rotation.set(0, SHOW.yaw, 0); m.setDrawn(SHOW.pose > 0);
+  const e = (o, k, to) => { o[k] += (to - o[k]) * .18; };
+  e(m.torso.rotation, 'x', v('lean') + .025 * br); e(m.torso.rotation, 'y', v('tw')); m.torso.rotation.z = 0; e(m.head.rotation, 'x', .03 * br - v('lean')); e(m.head.rotation, 'y', -v('tw')); e(m.head.rotation, 'z', v('hz'));
+  e(m.armR.rotation, 'x', v('ar') + br * .02); e(m.armL.rotation, 'x', v('al') - br * .02); for (const a of [m.armL, m.armR]) { a.rotation.y = 0; e(a.rotation, 'z', 0); }
+  e(m.elbowR.rotation, 'x', v('er') || -.1); e(m.elbowL.rotation, 'x', v('el') || -.1); e(m.legL.rotation, 'x', v('lx')); e(m.legR.rotation, 'x', v('rx')); e(m.kneeL.rotation, 'x', v('kl')); e(m.kneeR.rotation, 'x', v('kr')); e(m.legL.rotation, 'z', v('lz')); e(m.legR.rotation, 'z', v('rz'));
+  m.spL.rotation.z = -m.spread; m.spR.rotation.z = m.spread; m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.2 + k) * .06 * (tl.userData.k || 1) - clamp(Math.abs(SHOW.vyaw) * 2, 0, .25) * (tl.userData.k || 1));
+  const H = [1.87, 1.92, 2.06][SHOW.i], z = SHOW.z, d = lerp(H * 2.15, 1.25, z), y = lerp(H * .5, H * .875, z);
+  camera.position.set(0, y + lerp(.12, .02, z), 12 + d); camera.lookAt(0, y, 12); if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
+}
 function titleShowcase(now) {
+  if (SHOW.on) { showFrame(now); return; }
   const t = now / 1000, aspect = innerWidth / innerHeight;
   const cx = 1.95 - Math.tan(25 * Math.PI / 180) * 3.4 * aspect, camP = new V3(cx + Math.sin(t * .3) * .08, 1.35, 15.4), look = new V3(cx, 1.16, 12); // 靠近一點，臉才看得清楚；人物固定在畫面右側
   titleLight.intensity = .4;
@@ -1170,11 +1251,11 @@ function titleShowcase(now) {
     m.g.rotation.set(0, angTo(m.g.position, camP) + (i - 1) * .25, 0);
     const br = Math.sin(t * 2 + i);
     m.torso.rotation.set(.03 * br, 0, 0); m.head.rotation.set(.04 * br, Math.sin(t * .7 + i) * .15, 0);
-    m.legL.rotation.set(0, 0, 0); m.legR.rotation.set(0, 0, 0);
+    const sd = STAND[CHARS[i].id], lg = m.char.legs(...sd.legs); m.char.hold(null); m.char.hip = sd.hip; m.char.flat = .9; m.legL.rotation.set(lg[0][0], 0, sd.lz); m.legR.rotation.set(lg[1][0], 0, sd.rz);
     const pose = [[0, 0, 0], [0, 0, 0], [0, 0, 0]][i];
     m.armR.rotation.set(pose[0] + br * .03, 0, pose[2]); m.armL.rotation.set(pose[1] + br * .03, 0, 0);
     m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.5 + k) * .08 * (tl.userData.k || 1));
-    m.spL.rotation.z = -m.spread; m.spR.rotation.z = m.spread; m.armL.rotation.z = 0; { m.setDrawn(false); m.kneeL.rotation.x = m.kneeR.rotation.x = 0; m.elbowL.rotation.x = m.elbowR.rotation.x = -.12; }
+    m.spL.rotation.z = -m.spread; m.spR.rotation.z = m.spread; m.armL.rotation.z = 0; { m.setDrawn(false); m.kneeL.rotation.x = lg[0][1]; m.kneeR.rotation.x = lg[1][1]; m.elbowL.rotation.x = m.elbowR.rotation.x = -.12; }
   });
 }
 

@@ -42,13 +42,13 @@ function petals(pos, n, speed, life, up = 1) {
   addFx(m, life, (f, dt) => { for (let i = 0; i < n; i++) { const q = v[i]; q.multiplyScalar(1 - 1.9 * dt); q.y -= .5 * dt; p[i * 3] += (q.x + Math.sin(i + f * 9) * .3) * dt; p[i * 3 + 1] = Math.max(.05, p[i * 3 + 1] + q.y * dt); p[i * 3 + 2] += (q.z + Math.cos(i * 2 + f * 8) * .3) * dt; } g.attributes.position.needsUpdate = true; m.material.opacity = Math.min(1, f * 3); });
 }
 function tintClone(m, color, life, op = .3) { // 定格殘影
-  const c = m.g.clone(true), mat = addMat({ color, opacity: op, side: THREE.FrontSide }); c.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; if (o.userData.outline || o.userData.ring) o.visible = false; } }); c.visible = true; c.material = mat;
+  const mat = addMat({ color, opacity: op, side: THREE.FrontSide }), c = m.snapshot ? m.snapshot(mat) : m.g.clone(true); if (!m.snapshot) c.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; if (o.userData.outline || o.userData.ring) o.visible = false; } }); c.visible = true; if (!m.snapshot) c.material = mat;
   addFx(c, life, f => { mat.opacity = Math.min(1, f * 1.5) * op; });
 }
 
 /* ---------- 共用流程 ---------- */
 function startCine(id) {
-  const m = models[P.ci]; cineAssets();
+  const m = models[P.ci]; m.char.hold(null, 60); m.char.hip = null; m.char.flat = 0; m.legL.rotation.z = m.legR.rotation.z = 0; cineAssets();
   for (const t of tells) removeTell(t); tells = []; for (const p of projs) scene.remove(p.obj); projs = [];
   B.leap = null; bossM.g.position.y = 0; G.matrix = 0; G.hitstop = 0;
   if (B.state !== 'broken') { B.state = 'idle'; B.idleT = .7; bossPoseSet('idle'); }

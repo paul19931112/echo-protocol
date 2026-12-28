@@ -14,13 +14,21 @@ function glbChar(data, R, o = {}) {
     for (let i = 0; i < n8.length; i++) nr[i] = n8[i] / 127;
     g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nr, 3)); g.setAttribute('uv', F(dec(p.uv, Uint16Array), 2, true)); g.setAttribute('skinIndex', F(dec(p.j, Uint8Array), 4)); g.setAttribute('skinWeight', F(dec(p.w, Uint8Array), 4, true)); g.setIndex(F(dec(p.ix, Uint16Array), 1));
     if (p.c) { const c8 = dec(p.c, Uint8Array), c = new Float32Array(c8.length); for (let i = 0; i < c.length; i++) c[i] = Math.pow(c8[i] / 255, 2.2); g.setAttribute('color', F(c, 3)); }
+    if (o.shape && !n) { // 身形微調：依骨頭權重分出軀幹、手臂、腿，各自收放（所有衣服共用同一套比例）
+      const J = dec(p.j, Uint8Array), Wt = dec(p.w, Uint8Array), v = { x: 0, y: 0, z: 0 };
+      for (let i = 0; i < pos.length / 3; i++) {
+        let arm = 0, leg = 0, head = 0, sd = 0;
+        for (let c = 0; c < 4; c++) { const w = Wt[i * 4 + c] / 255, nm = data.bones[J[i * 4 + c]][0]; if (/Arm|Hand|Finger|Thumb/.test(nm)) arm += w; else if (/Leg|Foot|Toes/.test(nm)) leg += w; else if (/Head|Neck|Tail/.test(nm)) head += w; }
+        v.x = pos[i * 3]; v.y = pos[i * 3 + 1]; v.z = pos[i * 3 + 2]; sd = v.x < 0 ? -1 : 1; o.shape(v, { arm, leg, head, sd }); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      }
+    }
     const im = new Image(), t = new THREE.Texture(im); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; im.src = p.map;
-    const mat = toon(0xffffff, Object.assign({ map: t, skinning: true, vertexColors: !!p.c, side: THREE.DoubleSide }, o.mat && o.mat[n])); mat.color.convertSRGBToLinear();
+    const mat = nprMat(0xffffff, Object.assign({ kind: 'sheet', map: t, skinning: true, vertexColors: !!p.c, side: THREE.DoubleSide }, o.mat && o.mat[n])); mat.color.convertSRGBToLinear();
     const add = (geo, m) => { const s = new THREE.SkinnedMesh(geo, m); s.frustumCulled = false; root.add(s); s.bind(skel, new THREE.Matrix4()); return s; };
     const m = add(g, mat); m.castShadow = true; meshes.push(m);
     if (o.line) { // 描邊：同一份資料，位置沿法線往外推
-      const q = new Float32Array(pos.length); for (let i = 0; i < q.length; i++) q[i] = pos[i] + nr[i] * o.line;
-      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); const e = add(l, glbChar.line || (glbChar.line = new THREE.MeshBasicMaterial({ color: 0x15141d, side: THREE.BackSide, skinning: true }))); e.userData.outline = true; lines.push(e);
+      const q = new Float32Array(pos.length); for (let i = 0; i < q.length; i++) q[i] = pos[i] + nr[i] * (n ? o.line2 || o.line : o.line);
+      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); const e = add(l, new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0x4c4450).convertSRGBToLinear(), side: THREE.BackSide, skinning: true })); e.userData.outline = true; lines.push(e);
     }
   });
   /* ---------- 動作轉換：模型骨頭靜止時都沒有旋轉，所以「世界旋轉 = 關節旋轉 × 對齊」 ---------- */
@@ -28,16 +36,56 @@ function glbChar(data, R, o = {}) {
   const S = [['R', -1], ['L', 1]].map(([k, s], n) => ({ k, s, n, up: align('LowerArm.' + k), lo: align('Hand.' + k), leg: align('LowerLeg.' + k), shin: align('Foot.' + k), curl: new V3(.66, 0, -s * .75), thigh: B['LowerLeg.' + k].position.length(), calf: B['Foot.' + k].position.length() }));
   const ix = {}; bones.forEach((b, i) => ix[b.name] = i); const set = (n, q) => W[ix[n]].copy(q);
   const A = { root, bones: B, grip: 0, gripTo: 0, twist: .72, last: 0 };
+  /* ---------- 握持：先決定武器在哪、朝哪，再用反向運動學讓手去握（不是武器黏在前臂上） ----------
+     A.hold({ L:[位置,方向,上方], R:[…]|'two', hip:[轉,傾,側移] }, 速度)；座標以兩肩中點為原點、跟著胸口轉。傳 null 回到原本的關節動作。 */
+  A.grips = null; A.spec = null; A.rate = 9; A.hold = (spec, rate = 9) => { A.spec = spec; A.rate = rate; };
+  const st = { L: { w: 0, p: new V3(), d: new V3(0, 0, 1), u: new V3(0, 1, 0) }, R: { w: 0, p: new V3(), d: new V3(0, 0, 1), u: new V3(0, 1, 0) } }, hips = [0, 0, 0], pos = bones.map(() => new V3());
+  const m4 = new THREE.Matrix4(), look = (d, u, q) => { const z = d.clone().normalize(), x = u.clone().cross(z); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); return q.setFromRotationMatrix(m4.makeBasis(x, z.clone().cross(x), z)); };
+  const fk = i => { if (par[i] < 0) pos[i].copy(bones[i].position); else pos[i].copy(bones[i].position).applyQuaternion(W[par[i]]).add(pos[par[i]]); return pos[i]; };
+  function ik(k, s, palm, d, u, w, gr, T) { // 一隻手去握 palm 點；回傳手掌旋轉
+    const iu = ix['UpperArm.' + k], il = ix['LowerArm.' + k], ih = ix['Hand.' + k], S0 = fk(iu).clone(), a = bones[il].position.length(), b = bones[ih].position.length(); fk(il); const H0 = fk(ih).clone();
+    const pole = new V3(s * .5, -.8, -.3).applyQuaternion(T), gl = new V3(-s * Math.sin(A.twist), 0, Math.cos(A.twist)), E = new V3(), hq = new Q(), tgt = new V3(), f = palm.clone().sub(S0).normalize(), dn = d.clone().normalize();
+    for (let n = 0; n < 4; n++) {
+      if (A.grips.rigid) look(d, u, hq).multiply(gr.q.clone().invert());
+      else { const h = f.clone().addScaledVector(dn, -f.dot(dn)); if (h.lengthSq() < .02) h.addScaledVector(u, -.2); h.normalize(); const c = dn.clone().cross(h), c0 = gl.clone().cross(DOWN), A1 = new THREE.Matrix4().makeBasis(gl, DOWN, c0), A2 = new THREE.Matrix4().makeBasis(dn, h, c); hq.setFromRotationMatrix(A2.multiply(A1.transpose()));
+        const ang = h.angleTo(f), ax = h.clone().cross(f); if (ax.lengthSq() > 1e-5) hq.premultiply(t2.setFromAxisAngle(ax.normalize(), Math.min(.6, ang * .5))); }
+      hq.copy(W[ih].clone().slerp(hq, w)); tgt.copy(palm).sub(gr.pos.clone().applyQuaternion(hq)); tgt.lerpVectors(H0, tgt, w);
+      const v = tgt.clone().sub(S0), L = Math.min(v.length(), (a + b) * .995); v.normalize(); tgt.copy(S0).addScaledVector(v, L);
+      const x = (a * a - b * b + L * L) / (2 * L), r = Math.sqrt(Math.max(0, a * a - x * x)), pl = pole.clone().addScaledVector(v, -pole.dot(v)).normalize(); E.copy(S0).addScaledVector(v, x).addScaledVector(pl, r); f.copy(tgt).sub(E).normalize();
+    }
+    const turn = (i, c, dir) => { const now = bones[c].position.clone().normalize().applyQuaternion(W[i]); W[i].premultiply(t2.setFromUnitVectors(now, dir)); };
+    turn(iu, il, E.clone().sub(S0).normalize()); turn(il, ih, f); W[ih].copy(hq); pos[ih].copy(tgt); return hq;
+  }
+  function holdPose(T, dt) {
+    if (!A.grips) return; const sp = A.spec, k = 1 - Math.exp(-dt * A.rate), n = ['Hips', 'Spine', 'Chest', 'Shoulder.R', 'Shoulder.L', 'UpperArm.R', 'UpperArm.L']; n.forEach(x => fk(ix[x]));
+    const C = pos[ix['UpperArm.R']].clone().add(pos[ix['UpperArm.L']]).multiplyScalar(.5), qw = new Q();
+    for (const [h, s] of [['L', 1], ['R', -1]]) {
+      const g = A.grips[h], z = st[h], t = sp && sp[h]; if (!g) continue;
+      if (t && t !== 'two') { const kk = z.w < .02 ? 1 : k; z.p.lerp(new V3(...t[0]), kk); z.d.lerp(new V3(...t[1]).normalize(), kk); z.u.lerp(new V3(...(t[2] || [0, 1, .001])).normalize(), kk); }
+      z.w += ((t ? 1 : 0) - z.w) * k; if (z.w < .01) { z.w = 0; if (g.obj) g.obj.quaternion.copy(g.q); continue; }
+      let palm = z.p.clone().applyQuaternion(T).add(C), d = z.d.clone().applyQuaternion(T), u = z.u.clone().applyQuaternion(T), w = z.w;
+      if (t === 'two' || (h === 'R' && A.grips.two && z.two)) { // 副手握在柄的後段
+        const L = A.grips.L, hq = W[ix['Hand.L']]; qw.copy(hq).multiply(L.obj.quaternion); d.set(0, 0, 1).applyQuaternion(qw); palm.copy(L.pos).applyQuaternion(hq).add(pos[ix['Hand.L']]).addScaledVector(d, A.grips.two); u.set(0, 1, 0).applyQuaternion(qw);
+        const far = palm.distanceTo(fk(ix['UpperArm.R'])) - bones[ix['LowerArm.R']].position.length() - bones[ix['Hand.R']].position.length() - .05; w *= Math.max(0, Math.min(1, 1 - far / .1));
+      }
+      z.two = t === 'two' || (!t && z.two); const hq = ik(h, s, palm, d, u, w, g, T);
+      if (g.obj) { qw.copy(hq).multiply(g.q).slerp(look(d, u, new Q()), z.w); g.obj.quaternion.copy(hq).invert().multiply(qw); }
+    }
+  }
   function pose() {
     for (const l of lines) l.visible = HQ; // 低畫質省略描邊，少畫約 5 萬面
-    const now = performance.now(), dt = Math.min(.05, (now - A.last) / 1000); A.last = now; A.grip += (A.gripTo - A.grip) * Math.min(1, dt * 14);
-    const T = R.torso.quaternion; set('Hips', ID); set('Spine', t1.copy(ID).slerp(T, .5)); set('Chest', T); t2.copy(T).multiply(R.head.quaternion); set('Neck', t1.copy(T).slerp(t2, .4)); set('Head', t2);
+    const now = performance.now(), dt = Math.max(0, Math.min(.05, (now - A.last) / 1000)); A.last = now; A.grip += (A.gripTo - A.grip) * Math.min(1, dt * 14);
+    const T = R.torso.quaternion, hv = (A.spec && A.spec.hip) || A.hip || [0, 0, 0], HQ_ = new Q(); hips.forEach((v, i) => { hips[i] += (hv[i] - v) * Math.min(1, dt * 8); });
+    HQ_.setFromEuler(new THREE.Euler(0, hips[0], hips[1])); B.Hips.position.x = rest[ix.Hips].x + hips[2]; set('Hips', HQ_); set('Spine', t1.copy(HQ_).slerp(T, .5)); set('Chest', T); t2.copy(T).multiply(R.head.quaternion); set('Neck', t1.copy(T).slerp(t2, .4)); set('Head', t2);
     for (const a of S) {
-      const D = t1.copy(T).multiply(R.arms[a.n].quaternion).multiply(R.spreads[a.n].quaternion), tw = a.s * A.twist * A.grip, q = new Q(); set('Shoulder.' + a.k, T); set('UpperArm.' + a.k, q.copy(D).multiply(a.up));
-      D.multiply(R.elbows[a.n].quaternion); set('LowerArm.' + a.k, q.copy(D).multiply(t2.setFromAxisAngle(Y, tw * .4)).multiply(a.lo)); const H = W[ix['Hand.' + a.k]].copy(D).multiply(t2.setFromAxisAngle(Y, tw)), g = A.grip;
+      const D = t1.copy(T).multiply(R.arms[a.n].quaternion).multiply(R.spreads[a.n].quaternion), gp = A.gripSide && A.gripSide !== a.k ? A.grip * .15 : A.grip, tw = a.s * A.twist * gp, q = new Q(); set('Shoulder.' + a.k, T); set('UpperArm.' + a.k, q.copy(D).multiply(a.up));
+      D.multiply(R.elbows[a.n].quaternion); set('LowerArm.' + a.k, q.copy(D).multiply(t2.setFromAxisAngle(Y, tw * .4)).multiply(a.lo)); const H = W[ix['Hand.' + a.k]].copy(D).multiply(t2.setFromAxisAngle(Y, tw)), g = gp;
+      a.g = g; }
+    holdPose(T, dt);
+    for (const a of S) { const H = W[ix['Hand.' + a.k]], q = new Q(), g = Math.max(a.g, st[a.k].w * A.gripTo);
       const f1 = W[ix['Finger1.' + a.k]].copy(H).multiply(t2.setFromAxisAngle(a.curl, .22 + g * 1.2)); set('Finger2.' + a.k, q.copy(f1).multiply(t2.setFromAxisAngle(a.curl, .3 + g * 1.15))); set('Thumb.' + a.k, q.copy(H).multiply(t2.setFromAxisAngle(a.curl, .1 + g * .35)));
-      const L = q.copy(R.legs[a.n].quaternion), K2 = new Q().copy(L).multiply(R.knees[a.n].quaternion); a.drop = new V3(0, -a.thigh, 0).applyQuaternion(L).y + new V3(0, -a.calf, 0).applyQuaternion(K2).y + a.thigh + a.calf;
-      set('LowerLeg.' + a.k, K2); W[ix['LowerLeg.' + a.k]].multiply(a.shin); set('UpperLeg.' + a.k, L); W[ix['UpperLeg.' + a.k]].multiply(a.leg); K2.slerp(ID, .55); set('Foot.' + a.k, K2); set('Toes.' + a.k, K2);
+      const L = q.copy(R.legs[a.n].quaternion), K2 = new Q().copy(L).multiply(R.knees[a.n].quaternion); a.drop = new V3(0, -a.thigh, 0).applyQuaternion(L).y + new V3(0, -a.calf, 0).applyQuaternion(K2).y + a.thigh + a.calf + B['UpperLeg.' + a.k].position.clone().applyQuaternion(HQ_).y - B['UpperLeg.' + a.k].position.y;
+      set('LowerLeg.' + a.k, K2); W[ix['LowerLeg.' + a.k]].multiply(a.shin); set('UpperLeg.' + a.k, L); W[ix['UpperLeg.' + a.k]].multiply(a.leg); K2.slerp(ID, A.flat || .55); set('Foot.' + a.k, K2); set('Toes.' + a.k, K2);
     }
     root.position.y = -Math.min(S[0].drop, S[1].drop) * root.scale.y; // 膝蓋彎曲時身體跟著下沉，腳才踩得到地
     if (R.tails && B.TailRoot) { // 馬尾：越尾端越慢跟上
@@ -54,5 +102,7 @@ function glbChar(data, R, o = {}) {
     for (const w of extra) if (w.visible) w.traverse(x => { if (x.isMesh && !x.userData.outline) { const s = new THREE.Mesh(x.geometry, mat); s.matrixAutoUpdate = false; s.matrix.copy(x.matrixWorld); c.add(s); } });
     c.geometry = { dispose: () => sk.dispose() }; return c; // 特效結束時由 addFx 的清理一併釋放
   };
+  // 腳要踩在哪：zL/zR 為兩腳前後位置、h 為重心下沉量，回傳各關節角度（腿長固定，兩腳都踩在地上）
+  A.legs = (zL, zR, h) => S.map((a, i) => { const z = i ? zR : zL, H = a.thigh + a.calf - h, D = Math.min(Math.hypot(z, H), (a.thigh + a.calf) * .9995), al = Math.acos((a.thigh * a.thigh + D * D - a.calf * a.calf) / (2 * a.thigh * D)), be = Math.PI - Math.acos((a.thigh * a.thigh + a.calf * a.calf - D * D) / (2 * a.thigh * a.calf)); return [-(Math.atan2(z, H) + al), be]; });
   A.meshes = meshes; A.lines = lines; return A;
 }

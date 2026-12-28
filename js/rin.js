@@ -1,170 +1,81 @@
-/* 凜：依使用者提供的角色設定圖製作的 3D 模型（全程式產生，不讀圖檔）
-   正面為 +z；設定圖正面圖的右側 = +x。要在 kit.js 之後、game.js 之前載入。 */
-function makeRin(def) {
-  const { PI, loft, strand, bag, put, finish, box, group, tx, poly, path, tm, cyl, faceMat, headMesh } = modelKit();
-  /* ---------- 貼圖 ---------- */
-  const SKIN = '#ffdccb', NAVY = '#292b38', RED = '#d23444', TEAL = '#2fbfae';
-  const face = faceMat({ skin: SKIN, iris: ['#4a0614', '#930c22', '#d81f36', '#f0686e'], rim: '#5a0a18', pupil: '#3a0410', lash: '#1d1420', brow: '#3a3344', tilt: .05, browTilt: 4 });
-  // 身體正面／背面：x ±.13、y -.06~.40
-  const BX = x => (x / .26 + .5) * 512, BY = y => (1 - (y + .06) / .46) * 512;
-  const bodyPaint = front => g => {
-    g.fillStyle = SKIN; g.fillRect(0, 0, 512, 512);
-    if (front) { path(g, '#eebfae', 4, [[256, BY(.1)], [256, BY(.045)]]); g.fillStyle = '#d99a8a'; g.beginPath(); g.ellipse(256, BY(.028), 3, 8, 0, 0, TAU); g.fill(); }
-    for (const s of [-1, 1]) poly(g, '#3a2a28', [[BX(s * .046), BY(.12)], [BX(s * .06), BY(.12)], [BX(s * .06), BY(-.06)], [BX(s * .046), BY(-.06)]]);
-    g.fillStyle = NAVY; g.fillRect(0, 0, 512, BY(.145));
-    if (front) for (const s of [-1, 1]) { path(g, '#1d2033', 3, [[BX(s * .05), BY(.28)], [BX(s * .056), BY(.21)], [BX(s * .045), BY(.15)]]); }
-    for (const y of [.15, .128]) { g.fillStyle = '#33272a'; g.fillRect(0, BY(y), 512, 18); g.fillStyle = '#15101a'; g.fillRect(0, BY(y) + 18, 512, 4); if (front) { g.fillStyle = '#a7adb8'; g.fillRect(236, BY(y) - 2, 40, 22); g.fillStyle = '#4a4f5c'; g.fillRect(246, BY(y) + 4, 20, 10); } }
-    // 水手領＋兩條白線
-    if (front) {
-      poly(g, SKIN, [[BX(-.05), 0], [BX(.05), 0], [256, BY(.285)]]);
-      for (const s of [-1, 1]) { poly(g, '#1f212c', [[BX(s * .04), 0], [BX(s * .13), 0], [BX(s * .115), BY(.33)], [BX(0), BY(.262)], [BX(0), BY(.285)]]); for (const d of [0, .011]) path(g, '#e8ecf4', 5, [[BX(s * (.125 - d)), 0], [BX(s * (.106 - d)), BY(.336)], [BX(s * .006), BY(.272 + d)]]); }
-    } else { g.fillStyle = '#1f212c'; g.fillRect(0, 0, 512, BY(.27)); for (const y of [.283, .295]) { g.fillStyle = '#e8ecf4'; g.fillRect(0, BY(y), 512, 5); } }
-  };
-  const hairT = (band, w, hi) => tx(512, 256, g => { // 髮絲紋＋斷續的鋸齒高光
-    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2b2c38'); gr.addColorStop(.6, '#252631'); gr.addColorStop(1, '#3a374a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 30; i++) { g.fillStyle = i % 2 ? 'rgba(12,12,22,.3)' : 'rgba(110,112,140,.13)'; g.fillRect((i * 97) % 512, 0, 2 + i % 4, 256); }
-    g.fillStyle = hi; for (let i = 0; i < 16; i++) { const x = i * 32, h = w * (.6 + (i * 7 % 5) * .22), y = band + (i % 3 - 1) * w * .25; if (i % 8 === 5) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y - h * .7); g.lineTo(x + 17, y - h * .2); g.lineTo(x + 25, y - h * .8); g.lineTo(x + 33, y); g.lineTo(x + 24, y + h * .9); g.lineTo(x + 17, y + h * .35); g.lineTo(x + 8, y + h); g.fill(); }
-  });
-  const skirtT = tx(512, 128, g => {
-    g.fillStyle = '#2a2d3d'; g.fillRect(0, 0, 512, 128); const n = 20, w = 512 / n;
-    for (let i = 0; i < n; i++) { g.fillStyle = '#1a1c28'; g.fillRect(i * w, 0, w * .3, 128); g.fillStyle = '#383c50'; g.fillRect(i * w + w * .82, 0, w * .12, 128); }
-    g.fillStyle = RED; g.fillRect(0, 111, 512, 5);
-  });
-  const stockT = tx(128, 128, g => { g.fillStyle = '#54403e'; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(150,108,100,.55)'; g.fillRect(52, 0, 24, 128); g.fillStyle = '#c23a48'; g.fillRect(93, 0, 5, 128); g.fillRect(29, 0, 5, 128); g.fillStyle = '#2d2022'; g.fillRect(0, 0, 128, 5); });
-  const coatT = tx(512, 256, g => { // 外套：u 兩端是前襟，中央是背後
-    g.fillStyle = '#f1f1f2'; g.fillRect(0, 0, 512, 256);
-    for (const x of [130, 382]) { g.fillStyle = '#c9ccd3'; g.fillRect(x, 60, 3, 196); }
-    for (const s of [0, 1]) { const X = v => s ? 512 - v : v; poly(g, '#b9bdc6', [[X(0), 0], [X(8), 0], [X(8), 256], [X(0), 256]]); poly(g, RED, [[X(14), 0], [X(60), 0], [X(34), 88], [X(14), 88]]); for (let i = 0; i < 6; i++) poly(g, RED, [[X(14), 104 + i * 18], [X(44), 96 + i * 18], [X(44), 105 + i * 18], [X(14), 113 + i * 18]]); path(g, '#fff', 4, [[X(26), 0], [X(22), 88]]); path(g, '#fff', 4, [[X(42), 0], [X(34), 60]]); }
-    for (let i = 0; i < 3; i++) poly(g, '#b4b8c2', [[256, 100 + i * 40], [272, 120 + i * 40], [256, 140 + i * 40], [240, 120 + i * 40]]);
-    g.fillStyle = '#c9ccd3'; g.fillRect(0, 238, 512, 4);
-  });
-  const tailT = tx(64, 256, g => { g.fillStyle = '#f1f1f2'; g.fillRect(0, 0, 64, 256); for (const o of [0, 32]) { g.fillStyle = RED; g.fillRect(o + 10, 20, 13, 236); g.fillStyle = TEAL; g.fillRect(o + 15, 30, 3, 226); } g.fillStyle = '#c9ccd3'; g.fillRect(0, 244, 64, 4); });
-  const wrapT = tx(32, 128, g => { g.fillStyle = '#24252b'; g.fillRect(0, 0, 32, 128); for (let i = 0; i < 8; i++) for (const x of [8, 24]) poly(g, '#777c88', [[x, i * 16 + 2], [x + 5, i * 16 + 8], [x, i * 16 + 14], [x - 5, i * 16 + 8]]); });
-
-  /* ---------- 材質 ---------- */
-  const DS = THREE.DoubleSide;
-  const skin = tm(0xe2beaf, { emissive: 0x1c0d0a }), bodyF = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(true)) }), bodyB = tm(0xe2dcdc, { map: tx(512, 512, bodyPaint(false)) });
-  const hairTop = tm(0xffffff, { map: hairT(118, 18, '#5d6074') }), hairLong = tm(0xffffff, { map: hairT(80, 6, '#3d3f50') });
-  const navy = tm(0x292b38), skirtM = tm(0xffffff, { map: skirtT, side: DS }), stock = tm(0xffffff, { map: stockT });
-  const coat = tm(0xd4d6dc, { map: coatT }), white = tm(0xcbcdd3), lining = tm(0xa9abb2, { side: THREE.BackSide }), tailM = tm(0xd4d6dc, { map: tailT });
-  const red = tm(0xd23444), teal = tm(0x25a596, { emissive: 0x04201c }), black = tm(0x26252b), leather = tm(0x35282a), steel = tm(0x9aa1ae), pouch = tm(0xaab4c4), wrap = tm(0xffffff, { map: wrapT }), blade = tm(0xeef3fa, { emissive: 0x2a3038 });
-  const grey = tm(0x77757c), glow = glowMat(def.color);
-
-  /* ---------- 骨架 ---------- */
-  const g = new THREE.Group(), root = group(g, 0, 0, 0); root.scale.setScalar(1.05); const tails = [];
-  const tail = (p, x, y, z, base, k = 1) => { const t = group(p, x, y, z); t.userData.base = base; t.userData.k = k; tails.push(t); return t; };
-  const hip = group(root, 0, 1, 0), torso = group(root, 0, 1.16, 0), head = group(torso, 0, .515, .004);
-
-  /* ---------- 腿（-x 膚色＋短襪，+x 過膝絲襪）---------- */
-  const legs = [], knees = [];
-  for (const s of [-1, 1]) {
-    const L = group(hip, s * .066, 0, 0), K = group(L, 0, -.39, .004), up = bag(L), lo = bag(K); legs.push(L); knees.push(K);
-    const thigh = [[.06, .07, .074], [0, .08, .084], [-.1, .076, .08], [-.2, .068, .072], [-.3, .058, .061], [-.37, .051, .055], [-.41, .049, .054], [-.43, .02, .02]], shin = [[.02, .02, .02], [.01, .048, .052], [-.04, .049, .053, 0, -.003], [-.11, .051, .055, 0, -.008], [-.19, .045, .049, 0, -.007], [-.28, .035, .039, 0, -.003], [-.39, .031, .035]];
-    if (s > 0) {
-      put(up, loft(thigh.slice(0, 4)), skin); put(up, loft([[-.185, .074, .078], [-.2, .0705, .0745], ...thigh.slice(4)]), stock); put(lo, loft(shin), stock);
-      put(up, loft([[-.16, .078, .082], [-.163, .082, .086], [-.205, .079, .083], [-.208, .074, .078]]), red); put(up, box(.036, .05, .012), steel, { x: .03, y: -.184, z: .081, ry: .35 }); put(up, box(.02, .032, .014), red, { x: .031, y: -.184, z: .083, ry: .35, line: 0 });
-      put(up, box(.02, .16, .008), red, { x: .062, y: -.08, z: .062, ry: .8, rz: -.04 });
-    } else {
-      put(up, loft(thigh), skin); put(lo, loft(shin.slice(0, 4)), skin); put(lo, loft([[-.1, .052, .056, 0, -.007], [-.105, .054, .058, 0, -.008], [-.19, .048, .052, 0, -.007], [-.28, .038, .042, 0, -.003], [-.39, .034, .038]]), stock);
-      put(up, loft([[-.168, .074, .078], [-.17, .0765, .0805], [-.19, .0755, .0795], [-.192, .072, .076]]), red); put(up, new THREE.SphereGeometry(.02, 10, 8), teal, { x: -.026, y: -.178, z: .078, sz: .5 }); put(up, box(.016, .15, .007), red, { x: -.03, y: -.09, z: .078 });
-      put(lo, loft([[-.125, .056, .06, 0, -.008], [-.127, .058, .062, 0, -.008], [-.152, .057, .061, 0, -.008], [-.154, .054, .058, 0, -.008]]), red); put(lo, box(.03, .032, .01), steel, { x: -.012, y: -.14, z: .053 }); put(lo, box(.016, .018, .012), red, { x: -.012, y: -.14, z: .054, line: 0 });
+/* 凜：身體由使用者的角色設定圖轉成 3D（rin_model.js，產生程式在 殘響行動_模型測試/sheet_model.py），
+   臉、頭髮、太刀由程式產生。正面為 +z。要在 kit.js、glbchar.js、rin_model.js 之後、game.js 之前載入。 */
+// 身形曲線：g=以 c 為中心、寬 w 的鐘形；軀幹收腰、腿收膝與腳踝
+const bell = (y, c, w) => Math.exp(-Math.pow((y - c) / w, 2));
+const curve = (y, P) => { if (y <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const t = (y - P[i - 1][0]) / (P[i][0] - P[i - 1][0]), k = t * t * (3 - 2 * t); return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k; } return P[P.length - 1][1]; };
+function figure(o) { // o: waist/bust/hip 高度、waistK 收腰、bustZ 前胸弧度、hipK、leg 曲線、legX、legZ、armK 手臂粗細
+  return (v, w) => {
+    const body = Math.max(0, 1 - w.arm - w.head), pure = Math.min(1, Math.max(0, (w.leg - .93) / .05));
+    if (w.arm > .02) { const A = o.arm, t = Math.min(1, Math.max(0, (A[0][1] - v.y) / (A[0][1] - A[1][1]))), cx = v.x - w.sd * (A[0][0] + (A[1][0] - A[0][0]) * t), k = 1 + (curve(t, o.armK) - 1) * w.arm, cz = A[0][2]; if (k !== 1) { v.x -= cx * (1 - k) + w.sd * (o.shoulder || 0) * w.arm * (1 - t); v.z = cz + (v.z - cz) * k; } }
+    if (pure > 0 && w.leg > .93) { const k = 1 + (curve(v.y, o.leg) - 1) * pure, cx = w.sd * curve(v.y, o.legX), cz = curve(v.y, o.legZ); v.x = cx + (v.x - cx) * k; v.z = cz + (v.z - cz) * k; }
+    const b = body * (1 - pure); if (b > .02) {
+      const wa = bell(v.y, o.waist, o.waistW || .085), z0 = v.z; v.x *= 1 + b * (-o.waistK * wa + o.hipK * bell(v.y, o.hip, .08)); v.z = -.0 + v.z * (1 - b * o.waistK * .55 * wa);
+      if (z0 > 0) v.z += b * o.bustZ * bell(v.y, o.bust, .052) * (.35 + .65 * bell(Math.abs(v.x), .062, .045)) - b * o.bustZ * .45 * bell(v.y, o.bust - .1, .04);
     }
-    // 靴子（地面在 y = -.61 - .004）
-    const f = y => y - .61;
-    put(lo, loft([[f(0), .001, .001, 0, .03], [f(.001), .054, .1, 0, .034], [f(.04), .054, .1, 0, .034], [f(.042), .04, .08, 0, .03]], { p: 2.9 }), red);
-    put(lo, loft([[f(.036), .049, .092, 0, .032], [f(.06), .049, .09, 0, .03], [f(.085), .046, .076, 0, .018], [f(.11), .043, .058, 0, .004], [f(.15), .043, .05, 0, -.004], [f(.2), .049, .055, 0, -.005]], { p: 2.5 }), black);
-    put(lo, loft([[f(.192), .05, .056, 0, -.005], [f(.194), .053, .059, 0, -.005], [f(.206), .054, .06, 0, -.005], [f(.208), .05, .056, 0, -.005]], { p: 2.5 }), red);
-    put(lo, loft([[f(.2), .047, .052, 0, -.004], [f(.212), .05, .055, 0, -.004], [f(.232), .048, .053, 0, -.004], [f(.238), .036, .04, 0, -.003]]), white);
-    put(lo, strand([[-.05, f(.1), -.01], [-.036, f(.118), .05], [0, f(.122), .064], [.036, f(.118), .05], [.05, f(.1), -.01]], () => .011, .005, [0, .55, .8]), teal); put(lo, new THREE.CylinderGeometry(.019, .019, .012, 12), teal, { x: s * .053, y: f(.1), z: -.006, rz: PI / 2 });
-    put(lo, box(.012, .07, .016), red, { y: f(.15), z: -.058 });
-  }
+  };
+}
+function makeRin(def, skinId) {
+  const sailor = skinId === 'sailor';
+  const K = modelKit(.0036), { PI, loft, strand, bag, put, box, group, tx, poly, tm, cyl } = K;
+  const R = K.rig(def, { hip: 1.016, torso: 1.136, head: .47, legX: .088, thigh: .41, armX: .172, armY: .336, upper: .237, spread: .3 });
+  const C = glbChar(sailor ? RIN_SAILOR : RIN_MODEL, R, { line: .0026, shape: figure({ waist: 1.262, waistK: sailor ? .15 : .1, waistW: .075, bust: 1.392, bustZ: .015, hip: 1.07, hipK: sailor ? .03 : .02, leg: [[.1, 1], [.2, sailor ? .7 : .8], [.3, sailor ? .8 : .84], [.46, .93], [.6, .84], [.75, .91], [.95, .98]], legX: [[.1, .1], [.6, .09], [.95, .088]], legZ: [[.2, -.045], [.45, -.045], [.62, -.006], [.9, .002]], arm: [[.172, 1.472, -.032], [.4, 1.058, -.032]], armK: sailor ? [[0, .9], [.3, .78], [.7, .84], [.9, 1]] : [[0, .93], [.4, .95], [1, 1]], shoulder: .012 }), mat: [{ color: sailor ? 0xcac8d2 : 0xe0dce0 }] });
+  const wrapT = tx(32, 128, g => { g.fillStyle = '#24252b'; g.fillRect(0, 0, 32, 128); for (let i = 0; i < 8; i++) for (const x of [8, 24]) poly(g, '#777c88', [[x, i * 16 + 2], [x + 5, i * 16 + 8], [x, i * 16 + 14], [x - 5, i * 16 + 8]]); });
+  const teal = tm(0x25a596, { kind: 'gloss' }), black = tm(0x26252b, { kind: 'gloss' }), steel = tm(0x9aa1ae, { kind: 'metal' }), wrap = tm(0xffffff, { map: wrapT }), blade = tm(0xdfe6f0, { kind: 'metal' }), glow = glowMat(def.color);
 
-  /* ---------- 安全褲 ---------- */
-  { const sh = bag(hip); put(sh, loft([[.1, .085, .064], [.02, .13, .092], [-.05, .136, .096], [-.09, .13, .088]], { p: 2.6 }), black, { line: 0 }); for (const s of [-1, 1]) put(bag(legs[(s + 1) / 2]), loft([[.02, .07, .08], [-.06, .085, .09], [-.11, .08, .0845]]), black, { line: 0 }); }
-
-  /* ---------- 骨盆：百褶裙、腰帶、腰包 ---------- */
-  const skirt = group(root, 0, 1.16, 0), sk = bag(skirt), saw = a => { const t = ((a / TAU * 20) % 1 + 1) % 1; return t < .8 ? t / .8 : (1 - t) / .2; };
-  put(sk, loft([[.005, .088, .066], [-.05, .112, .088], [-.13, .15, .124], [-.2, .178, .15], [-.265, .2, .17]], { seg: 100, mod: (a, v) => 1 + (saw(a) - .5) * .12 * (1 - v) }), skirtM);
-  put(sk, loft([[.012, .086, .065], [.008, .095, .074], [-.03, .101, .08], [-.034, .09, .07]]), leather);
-  put(sk, box(.046, .036, .014), steel, { x: -.012, y: -.012, z: .082 }); put(sk, box(.03, .022, .016), red, { x: -.012, y: -.012, z: .084, line: 0 });
-  for (const a of [.5, .82, 1.14]) put(sk, new THREE.TorusGeometry(.009, .003, 6, 12), steel, { x: Math.sin(a) * .1, y: -.012, z: Math.cos(a) * .08, ry: a, line: 0 });
-  for (const [a, b] of [[.62, 0], [1.1, 1]]) { const x = Math.sin(a) * .135, z = Math.cos(a) * .115; put(sk, box(.045, .06, .026), pouch, { x, y: -.085, z, ry: a, rx: -.12 }); put(sk, box(.047, .02, .03), steel, { x, y: -.063, z, ry: a, line: 0 }); put(sk, box(.018, .02, .032), red, { x, y: -.1, z: z + .001, ry: a, line: 0 }); }
-  put(sk, box(.05, .085, .034), steel, { x: -.105, y: -.075, z: .085, ry: -.75, rz: -.1 }); put(sk, box(.036, .02, .038), red, { x: -.106, y: -.05, z: .087, ry: -.75, rz: -.1, line: 0 }); for (const y of [-.085, -.1]) put(sk, box(.034, .007, .038), teal, { x: -.106, y, z: .088, ry: -.75, rz: -.1, line: 0 });
-  put(sk, strand([[-.08, -.06, .122], [-.045, -.1, .132], [0, -.095, .132], [.035, -.04, .108]], () => .0035, .0035, [0, 0, 1], 5, 14), steel, { line: 0 });
-
-  /* ---------- 軀幹 ---------- */
-  const to = bag(torso), bodyRings = [[-.05, .088, .066], [-.01, .081, .06], [.04, .077, .057], [.09, .08, .06], [.118, .084, .064], [.135, .09, .069], [.17, .1, .084, 0, .006], [.205, .104, .096, 0, .011], [.24, .103, .09, 0, .01], [.28, .104, .07, 0, .003], [.315, .1, .056], [.34, .078, .046], [.356, .04, .036]];
-  const planar = (u, v, p) => [p[0] / .26 + .5, (p[1] + .06) / .46];
-  put(to, loft(bodyRings, { a0: -PI / 2, a1: PI / 2, uv: planar }), bodyF); put(to, loft(bodyRings, { a0: PI / 2, a1: PI * 1.5, uv: planar }), bodyB);
-  put(to, loft([[.32, .038, .036], [.36, .031, .031], [.43, .031, .032, 0, .002]]), skin);
-  put(to, loft([[.374, .031, .031], [.375, .035, .035], [.393, .035, .036], [.394, .031, .032]]), red); put(to, new THREE.OctahedronGeometry(.011), teal, { y: .356, z: .046, sy: 1.5, sz: .5 });
-  // 紅領巾
-  put(to, box(.032, .024, .018), red, { y: .262, z: .098 }); put(to, strand([[0, .256, .102], [0, .22, .116], [0, .175, .112]], t => t > .8 ? .022 * (1 - t) / .2 + .001 : .011 + t * .013, .005, [0, 0, 1]), red); put(to, box(.048, .01, .008), steel, { y: .232, z: .116, line: 0 });
-  for (const s of [-1, 1]) put(to, strand([[s * .01, .264, .1], [s * .05, .292, .082], [s * .088, .33, .03]], t => .013 - t * .004, .005, [0, .3, 1]), red);
-
-  /* ---------- 白色外套（敞開、立領）---------- */
-  const co = bag(torso), cr = [[.085, .138, .112, 0, -.008], [.15, .14, .115, 0, -.008], [.22, .145, .116, 0, -.006], [.29, .146, .11, 0, -.004], [.335, .128, .1, 0, -.004], [.365, .112, .092, 0, -.004], [.39, .12, .1, 0, -.012], [.408, .134, .112, 0, -.016]];
-  put(co, loft(cr, { a0: 1.08, a1: TAU - 1.08, seg: 40 }), coat); put(co, loft(cr, { a0: 1.08, a1: TAU - 1.08, seg: 40 }), lining, { line: 0 });
-  for (const s of [-1, 1]) { // 前襟滾邊
-    const a = s * 1.08, pt = r => [Math.sin(a) * r[1], r[0], Math.cos(a) * r[2] + r[4]]; put(co, strand(cr.slice().reverse().map(pt), () => .01, .006, [s * .6, 0, .8], 8, 16), white);
-  }
-  // 左後側長擺與紅色長帶
-  const ct = tail(torso, .105, .09, -.07, .1, .5), cb = bag(ct);
-  put(cb, strand([[0, .02, .01], [.018, -.2, -.02], [.04, -.45, -.03], [.055, -.72, -.02]], t => .05 + t * .018, .006, [.45, 0, -.9], 8, 14), tailM);
-  const c2 = tail(torso, .15, .0, -.03, .06, .6), c2b = bag(c2); put(c2b, strand([[0, 0, 0], [.02, -.3, -.01], [.04, -.68, 0]], () => .016, .004, [1, 0, -.2]), red); put(c2b, new THREE.TorusGeometry(.015, .004, 6, 12), steel, { x: .041, y: -.695, ry: PI / 2 });
-  const c3 = tail(torso, .03, .08, -.115, .09, .4); put(bag(c3), strand([[0, 0, 0], [.005, -.25, -.06], [.01, -.46, -.06]], () => .05, .004, [0, 0, -1]), grey);
-
-  /* ---------- 手臂：寬鬆燈籠袖 ---------- */
-  const arms = [], spreads = [], elbows = [], hands = [];
-  for (const s of [-1, 1]) {
-    const A = group(torso, s * .142, .3, -.004), T = group(A, 0, 0, 0); T.rotation.z = s * .3; spreads.push(T); const E = group(T, 0, -.22, 0), u = bag(T), l = bag(E), dk = s > 0; arms.push(A); elbows.push(E);
-    put(u, loft([[.052, .004, .004], [.044, .034, .034], [.02, .056, .056], [-.03, .063, .064], [-.09, .064, .066], [-.14, .064, .066]]), dk ? navy : white);
-    put(u, loft([[-.125, .05, .05], [-.14, .066, .068], [-.18, .076, .078], [-.22, .084, .086], [-.26, .08, .082], [-.28, .05, .05]]), white);
-    if (dk) { for (const y of [-.095, -.118]) put(u, loft([[y, .0665, .0685], [y - .01, .067, .069]]), white, { line: 0 }); put(u, loft([[-.138, .066, .068], [-.14, .071, .073], [-.16, .073, .075], [-.162, .068, .07]]), teal); put(u, loft([[-.02, .0655, .0665], [-.045, .0665, .0675]]), red, { line: 0 }); put(u, new THREE.CylinderGeometry(.026, .026, .014, 14), teal, { x: .05, y: -.035, z: .045, rx: PI / 2, ry: 0, rz: -.85 }); }
-    else { put(u, loft([[-.138, .066, .068], [-.14, .071, .073], [-.158, .073, .075], [-.16, .068, .07]]), pouch); put(u, box(.04, .055, .018), pouch, { x: -.045, y: -.06, z: .055, ry: -.7 }); put(u, box(.01, .045, .012), teal, { x: -.06, y: -.02, z: .05, ry: -.7 }); put(u, loft([[.01, .0605, .0605], [-.012, .0635, .0635]]), red, { line: 0 }); }
-    put(l, loft([[.05, .04, .04], [.03, .08, .082], [-.03, .094, .096], [-.09, .095, .096], [-.135, .08, .08], [-.165, .052, .052], [-.178, .036, .036]]), white);
-    put(l, loft([[-.168, .034, .034], [-.17, .04, .04], [-.205, .041, .041], [-.207, .03, .03]]), navy); put(l, loft([[-.184, .0425, .0425], [-.191, .0425, .0425]]), red, { line: 0 });
-    put(l, loft([[-.2, .02, .022], [-.225, .017, .028], [-.255, .016, .031], [-.285, .014, .027], [-.305, .01, .018], [-.31, .002, .004]], { seg: 12 }), skin); put(l, strand([[0, -.222, .022], [-s * .004, -.245, .038], [-s * .006, -.27, .04]], t => .009 - t * .004, .008, [1, 0, 0], 6, 6), skin);
-    hands.push(E);
-    const rb = tail(E, s * .055, .09, .055, 0, .5); put(bag(rb), strand([[0, 0, .012], [s * .012, -.12, .03], [s * .016, dk ? -.23 : -.3, .022]], () => .014, .003, [s * .5, 0, 1]), red);
+  if (sailor) { // 水手服的紅領巾：立體蝴蝶結，垂帶會飄
+    const red = tm(0xb82636), rb = bag(group(C.bones.Chest, 0, .138, .163));
+    put(rb, box(.022, .026, .02, .007), red, {});
+    for (const s of [-1, 1]) {
+      put(rb, strand([[s * .008, .002, .002], [s * .034, .014, .012], [s * .066, .012, .002], [s * .07, -.012, -.004], [s * .038, -.012, .006], [s * .008, -.004, .004]], t => .01 + Math.sin(t * PI) * .009, .0035, [0, .25, 1], 8, 20), red);
+      const t = R.tail(C.bones.Chest, s * .012, .128, .165, .02, .35); put(bag(t), strand([[0, 0, 0], [s * .02, -.06, .008], [s * .034, -.14, .0]], v => .01 + v * .011, .004, [s * .2, 0, 1], 8, 12), red);
+    }
   }
 
   /* ---------- 頭與頭髮 ---------- */
-  head.scale.setScalar(1.16); const hb = bag(head);
-  headMesh(hb, face, skin);
-  const cap = [[.06, .112, .118, 0, -.006], [.1, .104, .11, 0, -.007], [.135, .08, .086, 0, -.008], [.156, .05, .054, 0, -.008], [.166, .002, .002, 0, -.008]];
-  put(hb, loft(cap, { seg: 32 }), hairTop); put(hb, loft([[-.11, .098, .098, 0, -.018], [-.04, .108, .112, 0, -.01], [.02, .112, .118, 0, -.006], [.062, .112, .118, 0, -.006]], { a0: 1.0, a1: TAU - 1.0, seg: 26 }), hairLong);
-  // 瀏海：厚重齊瀏海，中央略分
-  for (let i = 0; i < 11; i++) { const a = (i - 5) * .2, r = i % 2 ? .1195 : .1225, e = [-.02, -.004, .004, .0, .006, -.006, .003, .006, -.002, .002, -.022][i], x = Math.sin(a), z = Math.cos(a), k = (i % 2 ? 1 : -1) * .004; put(hb, strand([[x * .02, .158, z * .03], [x * .085, .13, z * .094], [x * r * .97, .07, z * r], [x * r + k, e, z * r * 1.01]], t => t < .25 ? .01 + t * .05 : t > .66 ? .0225 - Math.pow((t - .66) / .34, 2.2) * .0155 : .0225, .007, 0, 8, 16), hairTop); }
-  // 臉側短髮與胸前長髮
-  for (const s of [-1, 1]) {
-    put(hb, strand([[s * .06, .13, .05], [s * .11, .07, .04], [s * .114, -.02, .042], [s * .103, -.095, .052]], t => .017 * (1 - Math.pow(t, 4) * .9), .009), hairTop);
-    const lk = tail(head, s * .104, -.02, .004, 0, .25); put(bag(lk), strand([[s * .004, .05, .004], [s * .012, -.08, .012], [s * .018, -.2, .058], [s * .008, -.33, .075], [-s * .002, -.4, .068]], t => .023 * (1 - Math.pow(t, 5) * .95), .01, [s * .55, 0, .85]), hairLong);
+  const face = K.faceMat({ skin: '#ffe2d5', iris: ['#4a0614', '#930c22', '#d81f36', '#f58a80'], rim: '#5a0a18', pupil: '#3a0410', lash: '#1d1420', brow: '#3a3344', tilt: .05, browTilt: 4 });
+  const FK = .86, headG = K.mountHead(C, FK, .135 * FK - .01, .014), hb = bag(headG), skin = tm(0xe8c6b8, { kind: 'skin' });
+  K.headMesh(hb, face, skin);
+  const hairM = tm(0xffffff, { map: K.hairTex('#26262f', '#1f1f27', '#2c2a38'), kind: 'hair', hi: 0x8088ac });
+  const cap = [[.05, .112, .117, 0, -.007], [.085, .109, .115, 0, -.008], [.115, .098, .104, 0, -.009], [.14, .08, .086, 0, -.01], [.158, .055, .06, 0, -.01], [.169, .026, .03, 0, -.01], [.172, .002, .002, 0, -.01]];
+  put(hb, loft(cap, { seg: 40 }), hairM); put(hb, loft([[-.11, .096, .094, 0, -.02], [-.04, .107, .11, 0, -.012], [.02, .112, .117, 0, -.008], [.055, .112, .117, 0, -.007]], { a0: 1.05, a1: TAU - 1.05, seg: 30 }), hairM);
+  // 瀏海：底層齊瀏海，外層再疊幾束有方向的髮束
+  for (let i = 0; i < 13; i++) {
+    const u = (i - 6) / 6, a = u * 1.02, r = i % 2 ? .1175 : .1205, x = Math.sin(a), z = Math.cos(a), e = [-.05, -.03, -.004, .004, -.014, .008, -.006, .006, -.016, .002, -.008, -.026, -.052][i], dx = -u * .004 + (i % 3 - 1) * .006;
+    put(hb, strand([[x * .012, .168, z * .012 - .008], [x * .07, .15, z * .078 - .006], [x * .107, .095, z * .114 - .004], [x * r, .045, z * r * 1.02 - .003], [x * r + dx, e, z * r * 1.035 - .003]], t => t < .3 ? .006 + t * .058 : t > .55 ? .0234 * (1 - Math.pow((t - .55) / .45, 1.7) * .95) : .0234, .0065, 0, 8, 20), hairM);
   }
-  // 背後長直髮（兩層）
-  const hp = tail(head, 0, 0, -.05, .04, .7), hbk = bag(hp);
-  for (let i = 0; i < 11; i++) { const a = PI + (i - 5) * .31, x = Math.sin(a), z = Math.cos(a), e = -.47 - (i % 3) * .02 + Math.abs(i - 5) * .012; put(hbk, strand([[x * .06, .125, z * .066 + .043], [x * .108, .06, z * .114 + .043], [x * .119, -.06, z * .124 + .04], [x * .145, -.2, z * .12 + .008], [x * .15, -.35, z * .105 - .012], [x * .14, e, z * .1 - .004]], t => (.03 + t * .012) * (1 - Math.pow(t, 7) * .96), .013), hairLong); }
-  put(hbk, strand([[0, .05, -.07], [0, -.1, -.085], [0, -.3, -.1], [0, -.43, -.09]], t => .1 - Math.pow(t, 6) * .03, .02, [0, 0, -1], 12), hairLong);
+  for (const [a0, a1, e, w] of [[-.16, -.4, .012, .013], [.1, .28, .004, .014], [.34, .62, -.004, .012], [-.42, -.74, -.006, .012]]) { const p = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r * 1.03 - .002]; put(hb, strand([[0, .172, 0], p(a0 * .7, .078, .152), p(a0, .115, .1), p((a0 + a1) / 2, .127, .052), p(a1, .127, e)], t => w * Math.min(1, .35 + t * 2) * (1 - Math.pow(t, 4) * .92), .006, 0, 8, 20), hairM); }
+  // 臉側短髮、胸前長髮
+  for (const s of [-1, 1]) {
+    put(hb, strand([[s * .05, .15, .04], [s * .103, .085, .052], [s * .113, .01, .054], [s * .107, -.055, .06], [s * .092, -.1, .066]], t => .019 * (1 - Math.pow(t, 3.2) * .93), .009, 0, 8, 18), hairM);
+    put(hb, strand([[s * .06, .14, .02], [s * .112, .07, .03], [s * .12, -.02, .03], [s * .122, -.085, .034]], t => .016 * (1 - Math.pow(t, 3) * .93), .008, 0, 8, 14), hairM);
+    const lk = R.tail(headG, s * .1, -.02, .02, 0, .2), lb = bag(lk);
+    put(lb, strand([[s * .008, .07, .0], [s * .012, -.06, .012], [s * .006, -.17, .062], [-s * .008, -.3, .088], [-s * .014, -.4, .082]], t => .021 * (1 - Math.pow(t, 3.4) * .94), .009, [s * .5, 0, .87], 8, 22), hairM);
+    put(lb, strand([[s * .016, .05, -.012], [s * .024, -.08, .0], [s * .024, -.19, .045], [s * .012, -.33, .07]], t => .014 * (1 - Math.pow(t, 3) * .94), .007, [s * .6, 0, .8], 8, 18), hairM);
+  }
+  // 背後長直髮：內外兩層，髮尾收尖
+  const hp = R.tail(headG, 0, 0, -.05, .05, .7), hbk = bag(hp);
+  put(hbk, strand([[0, .06, -.07], [0, -.12, -.082], [0, -.3, -.088], [0, -.46, -.074]], t => .098 - Math.pow(t, 5) * .035, .02, [0, 0, -1], 14, 16), hairM);
+  for (let i = 0; i < 15; i++) {
+    const a = PI + (i - 7) * .235, x = Math.sin(a), z = Math.cos(a), k = i % 2, e = -.5 - (i * 5 % 4) * .022 + Math.abs(i - 7) * .012, o = k ? .006 : 0;
+    put(hbk, strand([[x * .05, .148, z * .055 + .042], [x * (.106 + o), .08, z * (.112 + o) + .042], [x * (.116 + o), -.06, z * (.12 + o) + .04], [x * (.132 + o), -.2, z * (.118 + o) + .02], [x * (.142 + o), -.36, z * (.112 + o) + .006], [x * (.128 + o), e, z * (.098 + o) + .012]], t => (.021 + t * .014) * (1 - Math.pow(t, 5) * .96), .011, 0, 8, 26), hairM);
+  }
+  put(hb, strand([[-.01, .166, -.01], [.02, .19, .005], [.055, .178, .03]], t => .005 * (1 - t * .9), .003, [0, .3, 1], 6, 8), hairM); // 頭頂一撮翹髮
 
   /* ---------- 太刀：平時收在背後刀鞘，攻擊時拔出 ---------- */
   const hilt = (b, z0) => { // 沿 +z 為刀尖方向
-    put(b, new THREE.CylinderGeometry(.0135, .0145, .21, 10), wrap, { z: z0 - .115, rx: PI / 2 }); put(b, new THREE.CylinderGeometry(.018, .018, .022, 10), steel, { z: z0 - .225, rx: PI / 2 });
-    put(b, box(.075, .06, .012), steel, { z: z0 }); put(b, box(.026, .036, .03), teal, { z: z0 + .018, line: 0 });
+    put(b, new THREE.CylinderGeometry(.0135, .0145, .25, 12), wrap, { z: z0 - .135, rx: PI / 2 }); put(b, new THREE.CylinderGeometry(.018, .018, .022, 10), steel, { z: z0 - .265, rx: PI / 2 });
+    put(b, cyl(.043, .043, .011, 20), steel, { z: z0, rx: PI / 2 }); put(b, cyl(.031, .031, .014, 20), teal, { z: z0, rx: PI / 2, line: 0 }); put(b, box(.026, .036, .03), teal, { z: z0 + .018, line: 0 });
   };
-  const back = group(torso, 0, -.03, -.185); back.rotation.set(0, PI / 2, 0); const tilt = group(back, 0, 0, 0); tilt.rotation.x = .4;
+  const back = group(C.bones.Hips, 0, -.05, -.2); back.rotation.set(0, PI / 2, 0); const tilt = group(back, 0, 0, 0); tilt.rotation.x = .4;
   const sb = bag(tilt); // 局部 +z = 世界 +x（刀尖往左後下方）
   put(sb, box(.03, .048, .7), black, { z: .13, r: .01 }); put(sb, box(.034, .052, .1), steel, { z: .46 }); put(sb, box(.036, .056, .05), steel, { z: -.1 }); put(sb, box(.038, .06, .03), steel, { z: -.02 }); put(sb, box(.034, .014, .07), teal, { z: -.17, line: 0 });
   const sheathed = group(tilt, 0, 0, 0); hilt(bag(sheathed), -.235);
-  const wpn = group(hands[1], 0, -.262, .012); wpn.rotation.x = PI / 2 - .55; const wb = bag(wpn); hilt(wb, .09);
-  const bl = []; for (let i = 0; i <= 10; i++) { const t = i / 10; bl.push([0, -.05 * t * t + .0, .1 + t * .82]); }
-  put(wb, strand(bl.map(p => [p[0], p[1] + .012, p[2]]), t => t > .9 ? .019 * (1 - t) / .1 + .001 : .019, .005, [1, 0, 0], 6, 14), blade);
-  put(wb, strand(bl.map(p => [p[0], p[1] - .006, p[2]]), t => t > .88 ? .0005 : .0035, .0035, [1, 0, 0], 5, 14), glow, { line: 0 });
-  const tip = new THREE.Object3D(), base = new THREE.Object3D(); tip.position.set(0, -.04, .92); base.position.set(0, 0, .2); wpn.add(tip, base);
-  finish();
-
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .62, 40), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: .7, toneMapped: false }));
-  ring.rotation.x = -PI / 2; ring.position.y = .03; g.add(ring);
-  const setDrawn = on => { wpn.visible = on; sheathed.visible = !on; }; setDrawn(false);
-  g.visible = false; scene.add(g);
-  return { g, ring, spL: spreads[0], spR: spreads[1], spread: .3, hip, legL: legs[0], legR: legs[1], torso, armL: arms[0], armR: arms[1], head, tails, tip, base, kneeL: knees[0], kneeR: knees[1], elbowL: elbows[0], elbowR: elbows[1], skirt, setDrawn, trail: makeTrail(def.color) };
+  const wpn = group(C.bones['Hand.L'], .004, -.062, .012); wpn.quaternion.setFromAxisAngle(new V3(0, 1, 0), -C.twist).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), PI / 2 - .55)); const wb = bag(wpn); hilt(wb, .09);
+  const bl = []; for (let i = 0; i <= 10; i++) { const t = i / 10; bl.push([0, .062 * t * t, .1 + t * .84]); }
+  put(wb, strand(bl.map(p => [p[0], p[1] + .012, p[2]]), t => t > .9 ? .021 * (1 - t) / .1 + .001 : .021 - t * .003, .0042, [1, 0, 0], 6, 14), blade);
+  put(wb, strand(bl.map(p => [p[0], p[1] + .0225, p[2]]), t => t > .9 ? .0008 : .0042, .0046, [1, 0, 0], 6, 14), steel, { line: 0 });
+  put(wb, strand(bl.map(p => [p[0], p[1] - .0065, p[2]]), t => t > .92 ? .0008 : .0048, .0036, [1, 0, 0], 5, 14), glow, { line: 0 });
+  const tip = new THREE.Object3D(), base = new THREE.Object3D(); tip.position.set(0, .06, .93); base.position.set(0, 0, .2); wpn.add(tip, base);
+  C.grips = { L: { pos: wpn.position.clone(), q: wpn.quaternion.clone(), obj: wpn }, R: { pos: new V3(-.004, -.062, .012) }, two: -.125 };
+  return R.done({ tip, base, char: C, snapshot: mat => C.snapshot(mat, [headG, wpn, sheathed]), setDrawn: on => { wpn.visible = on; sheathed.visible = !on; C.gripTo = on ? 1 : 0; C.gripSide = 'L'; } });
 }
