@@ -55,7 +55,7 @@ Boss：蝕核守衛·赫爾德（機甲熊）
   凜　　黑色長直髮、紅瞳、水手服、白外套、不對稱絲襪；太刀平時收鞘，攻擊時拔出
   薇拉　使用 3D 模型（2026-12-16 更換）：臉部 2026-12-16 重做成動漫臉；銀紫高馬尾、藍瞳、水手服配灰色長外套；收槍時雙槍藏在外套裡
   鋼　　黑短髮挑染黃、黃色外套、工作褲；巨錘平時背在背後
-  露比　　黑長直髮、黑西裝背心、RUBY 名牌，預設拿扇子（依使用者的荷官圖製作，2026-12-28）
+  露比　　使用者提供的 3D 模型（2026-12-29 更換），兩套服裝：黑西裝 Luxe（預設）、黑西裝 Noir；預設拿扇子
   小棠　　棕色低髮髻、立領背心與蝴蝶結，預設拿弓
   琥珀　　亞麻色及肩髮、金色織錦背心與白襯衫，預設拿扇子
   BOSS　機甲熊：牛角頭盔、紅綠披風、蜂蜜桶反應爐背包與推進器、機甲蜂蜜戰錘、機械蜜蜂
@@ -69,5 +69,6 @@ Boss：蝕核守衛·赫爾德（機甲熊）
   index.html　畫面與介面　　js/kit.js　建模工具　　js/rin.js、vera.js、gou.js　三位角色
   js/bear.js　BOSS　　js/ult.js　大招演出　　js/game.js　戰鬥邏輯　　js/three.min.js　3D 引擎
   js/rin_model.js、gou_model.js　凜和鋼的 3D 模型資料　　js/rin_sailor.js　水手服　　js/vera_miko.js　巫女服　　js/parts.js　可更換的武器與髮型
-  js/gear.js　扇子與弓　　js/casino.js、casino_model.js　三位荷官
+  js/gear.js　扇子與弓　　js/casino.js、casino_model.js　小棠與琥珀
+  js/ruby.js　露比　　js/ruby_luxe.js、ruby_noir.js　露比的兩個 3D 模型資料
   js/vera_model.js　薇拉 3D 模型資料（由 薇拉.glb 轉出）　　js/glbchar.js　把模型骨頭接到遊戲動作
