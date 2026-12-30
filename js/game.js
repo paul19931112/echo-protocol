@@ -302,7 +302,7 @@ function rbox(w, h, d, r) {
   g.computeVertexNormals(); return g;
 }
 /* ---- 角色模型在 js/rin.js、js/vera.js、js/gou.js，BOSS 在 js/bear.js ---- */
-const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou, ruby: makeRuby }[def.id] || makeDealer)(def, skin);
+const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou, ruby: makeRuby, amber: makeRuby }[def.id] || makeDealer)(def, skin);
 /* ---- 服裝：第一次換上時才建立模型，之後留著重複用；選擇記在瀏覽器裡 ---- */
 const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']], ruby: [['base', '黑西裝 Luxe'], ['noir', '黑西裝 Noir']], tang: [['base', '立領背心']], amber: [['base', '鎏金織錦背心']] };
 const skinOf = id => { const s = localStorage.getItem('echo-skin-' + id); return SKINS[id].some(x => x[0] === s) ? s : 'base'; };
@@ -333,7 +333,7 @@ function wear(def, skin) { // 換裝；這名角色若在隊伍裡，隊伍用�
 const hideModel = m => { m.g.visible = false; m.trail.pts.length = 0; m.trail.mesh.visible = false; }, dress = (i, skin) => wear(CHARS[i], skin);
 
 /* ---- 武器拖尾與殘影 ---- */
-const TRAIL_N = 14;
+const TRAIL_N = 57; // 每幀 4 段
 function makeTrail(color) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 6), 3));
@@ -344,9 +344,11 @@ function makeTrail(color) {
   return { mesh, pts: [], color: new THREE.Color(color) };
 }
 function updateTrail(m, active) {
-  const tr = m.trail;
-  if (active) { const a = new V3(), b = new V3(), o = m.char && m.char.trailO || m; o.tip.getWorldPosition(a); o.base.getWorldPosition(b); tr.pts.unshift([a, b]); if (tr.pts.length > TRAIL_N) tr.pts.length = TRAIL_N; }
-  else if (tr.pts.length) tr.pts.length = Math.max(0, tr.pts.length - 2);
+  const tr = m.trail; if (tr.act !== P.actN) { tr.act = P.actN; tr.pts.length = 0; } // 新的一刀不要接到上一刀
+  if (active) { const a = new V3(), b = new V3(), o = m.char && m.char.trailO || m; o.tip.getWorldPosition(a); o.base.getWorldPosition(b);
+    const p1 = tr.pts[0], p0 = tr.pts[4] || p1; if (p1) for (let i = 1; i < 4; i++) { const t = i / 4, t2 = t * t, t3 = t2 * t, h = (x0, x1, x2) => x1.clone().multiplyScalar(2 * t3 - 3 * t2 + 1).addScaledVector(x2, 3 * t2 - 2 * t3).addScaledVector(x2.clone().sub(x0).multiplyScalar(.5), t3 - 2 * t2 + t).addScaledVector(x2.clone().sub(x1), t3 - t2); tr.pts.unshift([h(p0[0], p1[0], a), h(p0[1], p1[1], b)]); } // 補中間點，快刀的刀光才是弧線
+    tr.pts.unshift([a, b]); if (tr.pts.length > TRAIL_N) tr.pts.length = TRAIL_N; }
+  else if (tr.pts.length) tr.pts.length = Math.max(0, tr.pts.length - 8);
   const n = tr.pts.length; tr.mesh.visible = n > 1; if (n < 2) return;
   const P_ = tr.mesh.geometry.attributes.position.array, C = tr.mesh.geometry.attributes.color.array;
   for (let i = 0; i < TRAIL_N; i++) {
@@ -787,7 +789,7 @@ function entryAct(id) {
   return { dur: .75, cancel: .6, anim: 'over', iframe: .6, lunge: [.05, .4, 5], hits: [{ t: .42, aoe: 4.6, dmg: 240, brk: 18, heavy: 1, fx: 'quake' }] };
 }
 function startAct(a, lock = true) {
-  P.act = Object.assign({ t: 0, fired: 0 }, a); P.act.hits = (a.hits || []).slice().sort((x, y) => x.t - y.t);
+  P.act = Object.assign({ t: 0, fired: 0 }, a); P.actN = (P.actN || 0) % 9 + 1; P.act.hits = (a.hits || []).slice().sort((x, y) => x.t - y.t);
   if (lock && flat(P.pos, B.pos) < 16 && B.state !== 'dead') P.face = angTo(P.pos, B.pos);
   if (a.iframe) P.iframe = Math.max(P.iframe, a.iframe);
   a.start && a.start();
@@ -1084,14 +1086,15 @@ function updatePlayer(dt) {
     m.char.draw = anim === 'bow' && P.act.t < P.act.hits[0].t ? 1 : 0; m.head.rotation.y = lerp(m.head.rotation.y, anim === 'bow' ? .85 : 0, k);
     if (drawn && anim === 'bow') { sp = H.fight; rate = 40; } else if (drawn && kd !== 'vera' && kd !== 'bow' && SWING[anim]) { sp = swingAt(anim, ease); if (kd === 'fan') delete sp.R; } else if (drawn && anim === 'idle') { sp = H.idle || H.fight; rate = 12; } else if (drawn && anim === 'run') { sp = H.run || null; rate = 14; }
     m.char.hold(sp, rate);
+    const mo = motionFor(kd, anim, drawn, p, moving); if (mo) { if (mo.two && drawn) m.char.hold({ R: 'two' }, 40); else if (mo.up !== 0) m.char.hold(null, 40); m.char.play(mo); }
   }
-  m.g.position.y = anim === 'run' ? Math.abs(sw) * .08 : 0;
+  m.g.position.y = 0;
   m.g.visible = true;
   if (P.act && P.act.dodge && P.act.t > .12 && !P.act.ghost2) { P.act.ghost2 = true; ghost(m, 0x9fe7ff); }
   const sway = Math.sin(G.t * 7), spd = moving || (P.act && (P.act.dodge || P.act.lunge)) ? 1 : 0;
   m.tails.forEach((t, i) => { const q = t.userData.k || 1; t.rotation.x = lerp(t.rotation.x, t.userData.base + (spd * .55 + sway * (.06 + spd * .1) * (i % 2 ? 1 : -1)) * q, Math.min(1, dt * 8)); });
   m.head.rotation.x = anim === 'idle' ? Math.sin(G.t * 2) * .03 : 0;
-  updateTrail(m, !!(P.act && !P.act.dodge && !/vera|bow/.test(kindOf(P.ci)) && /slash|over|spin|thrust/.test(P.act.anim)));
+  updateTrail(m, !!(P.act && !P.act.dodge && !/vera|bow/.test(kindOf(P.ci)) && /slash|over|spin|thrust/.test(P.act.anim) && P.act.t > (P.act.hits.length ? P.act.hits[0].t * .45 : 0)));
 }
 
 /* ================= 鏡頭 ================= */
@@ -1222,6 +1225,27 @@ function refreshQ() { $('btnQ').textContent = '畫質：' + (HQ ? '高（泛光�
 $('btnQ').onclick = () => { HQ = !HQ; localStorage.setItem('echo-q', HQ ? 'hi' : 'lo'); buildPost(); refreshQ(); };
 refreshQ();
 
+/* ================= 動捕動作（資料在 motion.js） ================= */
+// [動作, 起點, 命中瞬間, 終點]（秒）：把動作的命中瞬間對到遊戲的判定時間
+const ATK = {
+  rin: { slashR: ['sword-regular-a', .02, .23, .42], slashL: ['sword-regular-b', .06, .27, .5], over: ['sword-regular-c', .34, .63, 1.05], thrust: ['sword-dash-rm', .08, .32, .7], spin: ['sword-regular-a', .02, .2, .4] },
+  fan: { slashR: ['sword-regular-a', .02, .23, .42], slashL: ['sword-regular-b', .06, .27, .5], over: ['sword-attack', .3, .55, .85], thrust: ['sword-dash-rm', .08, .32, .7], spin: ['one-hand-slash-combo', .1, .4, .8] },
+  gou: { slashR: ['sword-regular-a', 0, .23, .42], slashL: ['sword-regular-b', .03, .27, .5], over: ['sword-attack', .25, .55, .95], spin: ['two-handed-horizontal-swing', .2, .6, .95], guard: ['sword-block', .1, .3, .7] }
+};
+const RUN = { rin: ['run-anime', 1], fan: ['run-female', 1.25], bow: ['run-female', 1.25], vera: ['run-female', 1.25], gou: ['sprint', 1] };
+const standClip = (id, t) => { const clip = id === 'gou' ? 'idle-a' : 'idle-subtle'; return { clip, t: t % MOTION.clips[clip].d, fade: .3 }; };
+function motionFor(kd, anim, drawn) {
+  const loop = (clip, r = 1, o) => Object.assign({ clip, t: (G.t * r) % MOTION.clips[clip].d }, o), a = P.act, two = kd === 'rin' || kd === 'gou';
+  if (anim === 'run') { const [c, r] = RUN[kd]; return loop(c, r, { fade: .14 }); }
+  if (anim === 'hurt') return { clip: 'hit-chest', t: Math.max(0, .38 - P.hurtT), fade: .05 };
+  if (anim === 'dodge') { let d = (a.dir === undefined ? 0 : a.dir) - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); const q = Math.abs(d) < .8 ? null : Math.abs(d) > 2.3 ? 'dodge-back' : d > 0 ? 'dodge-left' : 'dodge-right'; return q ? { clip: q, t: a.t / a.dur * .5, fade: .05 } : { clip: 'sprint', t: .1 + a.t * 1.2, fade: .05 }; }
+  if (anim === 'idle') return drawn ? (kd === 'vera' || kd === 'bow' ? loop('pistol-idle-aim', 1, { up: 0, fade: .2 }) : kd === 'fan' ? loop('one-hand-weapon-idle', 1, { fade: .2 }) : loop('idle-sword', 1, { two, fade: .2 })) : loop(kd === 'gou' ? 'idle-a' : 'idle-subtle', 1, { fade: .25 });
+  if (anim === 'shoot' || anim === 'aim' || anim === 'bow') return loop('pistol-idle-aim', 1, { up: 0, fade: .1 });
+  const K = (ATK[kd] || {})[anim]; if (!K || !a) return null;
+  const h = Math.max(.06, a.hits.length ? a.hits[0].t || .1 : .15), t = a.t < h ? K[1] + (K[2] - K[1]) * a.t / h : K[2] + (K[3] - K[2]) * Math.min(1, (a.t - h) / Math.max(.05, a.dur - h));
+  return { clip: K[0], t, two, id: P.actN, fade: .07, yaw: anim === 'spin' ? a.t * TAU / a.dur * 2 : 0 };
+}
+
 /* ================= 標題畫面角色展示 ================= */
 const SHOW_POS = [new V3(-.95, 0, 12.1), new V3(0, 0, 11.75), new V3(.98, 0, 12.1)], titleLight = new THREE.PointLight(0xfff0e6, 0, 9, 1.5);
 titleLight.position.set(-.8, 2.1, 15.2); scene.add(titleLight);
@@ -1299,6 +1323,7 @@ function showFrame(now) {
   const t = now / 1000, def = ROSTER[SHOW.i], m = wardrobe[def.id + '/' + skinOf(def.id)] || wear(def, skinOf(def.id)), id = m.char.kind || def.id, sid = def.stand || def.id, q = SHOW.pose ? SHOW_POSE[id][SHOW.pose - 1] : STAND[sid], v = k => q[k] || 0, br = Math.sin(t * 2);
   if (!SHOW.ptr.size) { SHOW.yaw += SHOW.vyaw; SHOW.vyaw *= .93; } else SHOW.vyaw *= .6;
   m.char.hold(SHOW.pose ? HOLD[id][SHOW.pose === 1 ? 'ready' : 'fight'] : null); m.char.draw = SHOW.pose === 2 ? 1 : 0; m.char.hip = SHOW.pose ? null : STAND[sid].hip; m.char.flat = .9; if (q.legs) { const [a, b] = m.char.legs(...q.legs); q.lx = a[0]; q.kl = a[1]; q.rx = b[0]; q.kr = b[1]; }
+  if (!SHOW.pose) m.char.play(standClip(def.id, t));
   SHOW.z += (SHOW.zoom - SHOW.z) * .15; titleLight.intensity = .3; bossM.g.visible = false;
   Object.values(wardrobe).forEach(x => { x.g.visible = x === m && texReady(m); }); m.g.position.set(0, 0, 12); m.g.rotation.set(0, SHOW.yaw, 0); m.setDrawn(SHOW.pose > 0);
   const e = (o, k, to) => { o[k] += (to - o[k]) * .18; };
@@ -1321,7 +1346,7 @@ function titleShowcase(now) {
     m.g.rotation.set(0, angTo(m.g.position, camP) + (i - 1) * .25, 0);
     const br = Math.sin(t * 2 + i);
     m.torso.rotation.set(.03 * br, 0, 0); m.head.rotation.set(.04 * br, Math.sin(t * .7 + i) * .15, 0);
-    const sd = STAND[CHARS[i].stand || CHARS[i].id], lg = m.char.legs(...sd.legs); m.char.hold(null); m.char.hip = sd.hip; m.char.flat = .9; m.legL.rotation.set(lg[0][0], 0, sd.lz); m.legR.rotation.set(lg[1][0], 0, sd.rz);
+    const sd = STAND[CHARS[i].stand || CHARS[i].id], lg = m.char.legs(...sd.legs); m.char.hold(null); m.char.hip = sd.hip; m.char.flat = .9; m.char.play(standClip(CHARS[i].id, t + i * .8)); m.legL.rotation.set(lg[0][0], 0, sd.lz); m.legR.rotation.set(lg[1][0], 0, sd.rz);
     const pose = [[0, 0, 0], [0, 0, 0], [0, 0, 0]][i];
     m.armR.rotation.set(pose[0] + br * .03, 0, pose[2]); m.armL.rotation.set(pose[1] + br * .03, 0, 0);
     m.tails.forEach((tl, k) => tl.rotation.x = tl.userData.base + Math.sin(t * 2.5 + k) * .08 * (tl.userData.k || 1));

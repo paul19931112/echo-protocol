@@ -4,11 +4,11 @@ function makeVera(def, skinId) {
   const K = modelKit(), { PI, bag, put, box, group, tm, cyl } = K;
   const R = K.rig(def, { scale: 1.05, hip: 1, torso: 1.16, head: .515, legX: .066, thigh: .39, armX: .128, armY: .298, upper: .22, spread: .3 });
   R.tails = [R.tail(R.head, 0, .1, -.1, .05, .8)]; // 只當動作來源，實際馬尾是模型的骨頭
-  const C = glbChar(miko ? { bones: VERA_MODEL.bones, prims: [VERA_MIKO.prims[0], VERA_MODEL.prims[1]] } : VERA_MODEL, R, { scale: 1.12, line: .0021, line2: .0012, shape: figure({ waist: miko ? 1.175 : 1.16, waistK: miko ? .15 : .1, waistW: .085, bust: miko ? 1.302 : 1.3, bustZ: miko ? .052 : .034, bustX: .061, bustW: .064, bridge: .7, tuck: miko ? .008 : 0, hip: .98, hipK: miko ? .05 : 0, leg: [[.1, 1], [.2, .9], [.4, .98], [.5, .92], [.8, 1]], legX: [[.1, .1], [.8, .075]], legZ: [[.1, -.02], [.8, 0]], arm: [[.12, 1.38, 0], [.3, .98, .01]], armK: miko ? [[0, .84], [.35, .86], [.8, 1]] : [[0, .95], [1, .97]], shoulder: miko ? .012 : .004 }), mat: [{ color: miko ? 0xcac8d2 : 0xe0dee2 }, { color: 0xc6c0c6, kind: 'hair', hi: 0xffffff }] });
+  const C = glbChar(miko ? { bones: VERA_MODEL.bones, prims: [VERA_MIKO.prims[0], VERA_MODEL.prims[1]] } : VERA_MODEL, R, { scale: 1.09, legs: 1.07, line: .0021, line2: .0012, shape: figure({ waist: miko ? 1.175 : 1.16, waistK: miko ? .15 : .1, waistW: .085, bust: miko ? 1.302 : 1.3, bustZ: miko ? .052 : .034, bustX: .061, bustW: .064, bridge: .7, tuck: miko ? .008 : 0, hip: .98, hipK: miko ? .05 : 0, leg: [[.1, 1], [.2, .9], [.4, .98], [.5, .92], [.8, 1]], legX: [[.1, .1], [.8, .075]], legZ: [[.1, -.02], [.8, 0]], arm: [[.12, 1.38, 0], [.3, .98, .01]], armK: miko ? [[0, .84], [.35, .86], [.8, 1]] : [[0, .95], [1, .97]], shoulder: miko ? .012 : .004 }), mat: [{ color: miko ? 0xcac8d2 : 0xe0dee2 }, { color: 0xc6c0c6, kind: 'hair', hi: 0xffffff }] });
   /* ---------- 臉：原模型的寫實五官已在轉檔時拿掉，換成和其他角色同一套的動漫臉 ---------- */
-  const HB = C.bones.Head, FK = .79; HB.scale.setScalar(1.1); let hy = 0; for (let b = HB; b && b.isBone; b = b.parent) hy += b.position.y;
+  const HB = C.bones.Head, FK = .79; HB.scale.setScalar(1.02); let hy = 0; for (let b = HB; b && b.isBone; b = b.parent) hy += b.position.y;
   const face = K.faceMat({ skin: '#ffe3d8', iris: ['#1d2f74', '#2f62c4', '#5da8f2', '#b5ecff'], rim: '#1c2a5c', pupil: '#101b45', lash: '#2a2236', brow: '#8d8199', tilt: .04, browTilt: 5 });
-  const skin = tm(0xe8c6b8, { kind: 'skin' }), headG = group(HB, 0, 1.575 - hy + .038 * FK, .002); headG.scale.setScalar(FK); K.headMesh(bag(headG), face, skin, 1, false, .76);
+  const skin = tm(0xe8c6b8, { kind: 'skin' }), headG = group(HB, 0, 1.575 + C.lift - hy + .038 * FK, .002); headG.scale.setScalar(FK); K.headMesh(bag(headG), face, skin, 1, false, .76);
 
   const mikoHair = []; // 綁在原本馬尾上的配件，換髮型時一起收起來
   if (miko) { // 巫女服配件：腰間紅結、馬尾上的紅白檀紙與金鈴

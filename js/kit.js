@@ -83,21 +83,21 @@ function modelKit(TH = .005) {
   function put(b, g, mat, o = {}) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const M = new THREE.Matrix4().compose(new V3(o.x || 0, o.y || 0, o.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new V3(o.sx || 1, o.sy || 1, o.sz || 1));
-    g.applyMatrix4(M); if (!b.m.has(mat)) b.m.set(mat, []); b.m.get(mat).push({ g, line: o.line !== 0, light: o.light });
+    g.applyMatrix4(M); if (!b.m.has(mat)) b.m.set(mat, []); b.m.get(mat).push({ g, line: o.line !== 0, w: o.lineW, light: o.light });
   }
   const lineCol = m => { const c = new THREE.Color(m.map && m.userData.line === undefined ? 0x2a2630 : m.color.clone().convertLinearToSRGB()); if (m.userData.line !== undefined) c.set(m.userData.line); else c.multiplyScalar(m.map ? 1 : .32); return c.convertSRGBToLinear(); };
   function finish() {
-    const join = (list, push) => {
+    const join = (list, push0) => {
       const P_ = [], N_ = [], U_ = [], C_ = [];
       for (const it of list) {
-        const g = it.g.index ? it.g.toNonIndexed() : it.g, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+        const push = push0 && it.w ? it.w : push0, g = it.g.index ? it.g.toNonIndexed() : it.g, p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
         for (let i = 0; i < p.count; i++) { P_.push(p.getX(i) + n.getX(i) * push, p.getY(i) + n.getY(i) * push, p.getZ(i) + n.getZ(i) * push); if (it.light && !push) N_.push(...it.light(p.getX(i), p.getY(i), p.getZ(i))); else N_.push(n.getX(i), n.getY(i), n.getZ(i)); U_.push(t.getX(i), t.getY(i)); if (push) C_.push(it.c.r, it.c.g, it.c.b); }
       }
-      const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(U_, 2)); if (push) r.setAttribute('color', new THREE.Float32BufferAttribute(C_, 3)); return r;
+      const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(U_, 2)); if (push0) r.setAttribute('color', new THREE.Float32BufferAttribute(C_, 3)); return r;
     };
     for (const b of bags) {
       const line = [];
-      for (const [mat, list] of b.m) { const m = new THREE.Mesh(join(list, 0), mat); m.castShadow = true; b.parent.add(m); for (const it of list) if (it.line) line.push({ g: smooth(it.g.clone()), c: lineCol(mat) }); }
+      for (const [mat, list] of b.m) { const m = new THREE.Mesh(join(list, 0), mat); m.castShadow = true; b.parent.add(m); for (const it of list) if (it.line) line.push({ g: smooth(it.g.clone()), c: lineCol(mat), w: it.w }); }
       if (line.length) { const o = new THREE.Mesh(join(line, TH), LINE_MAT()); o.userData.outline = true; b.parent.add(o); }
     }
     bags.length = 0; // 之後再加的零件另外收尾
@@ -121,8 +121,8 @@ function modelKit(TH = .005) {
       const sh = g.createLinearGradient(0, FY(.012), 0, FY(-.026)); sh.addColorStop(0, o.shade || 'rgba(205,130,135,.5)'); sh.addColorStop(1, 'rgba(225,150,150,0)'); g.fillStyle = sh; g.fillRect(0, 0, S, FY(-.026)); // 瀏海落在額頭的影子
       for (const s of [-1, 1]) {
         const at = (x, y) => { g.setTransform(s * U, 0, 0, U, FX(s * x), FY(y)); };
-        if (!o.male) { at(.056, -.066); g.scale(1, .5); const r = g.createRadialGradient(0, 0, 0, 0, 0, 42); r.addColorStop(0, o.blush || 'rgba(255,120,120,.3)'); r.addColorStop(1, 'rgba(255,120,120,0)'); g.fillStyle = r; g.fillRect(-50, -50, 100, 100); }
-        at(o.ex || .0465, -.038); g.rotate(-(o.tilt || 0)); g.scale((o.sx || 1.13) * .97, (o.sy || 1.2) * .93);
+        if (!o.male) { at(.05, -.068); g.scale(1, .5); const r = g.createRadialGradient(0, 0, 0, 0, 0, 42); r.addColorStop(0, o.blush || 'rgba(255,120,120,.3)'); r.addColorStop(1, 'rgba(255,120,120,0)'); g.fillStyle = r; g.fillRect(-50, -50, 100, 100); }
+        at(o.ex || .0415, -.0395); g.rotate(-(o.tilt || 0)); g.scale((o.sx || 1.13) * .97, (o.sy || 1.2) * .93);
         // 眼白
         const white = () => { g.beginPath(); g.moveTo(-39, 11); g.bezierCurveTo(-34, -12, -14, -29, 6, -28); g.bezierCurveTo(28, -27, 43, -14, 46, -5); g.bezierCurveTo(42, 14, 28, 27, 4, 28); g.bezierCurveTo(-14, 28, -30, 22, -39, 11); g.closePath(); };
         g.save(); white(); g.fillStyle = '#fbf7f8'; g.fill(); g.clip();
@@ -145,9 +145,9 @@ function modelKit(TH = .005) {
         const bt = o.browTilt || 0, bw = o.browW || 4; g.fillStyle = o.brow; g.beginPath(); g.moveTo(-36, -60 + bt); g.quadraticCurveTo(6, -74 - bw + bt * .2, 52, -62 - bt * .5); g.quadraticCurveTo(6, -70 + bw + bt * .2, -36, -60 + bt); g.fill();
       }
       { g.setTransform(U, 0, 0, U, FX(0), FY(-.06)); const n = g.createLinearGradient(2, 0, 17, 0); n.addColorStop(0, 'rgba(215,130,120,.3)'); n.addColorStop(1, 'rgba(215,130,120,0)'); g.fillStyle = n; g.beginPath(); g.moveTo(3, -40); g.quadraticCurveTo(9, 0, 5, 26); g.lineTo(18, 24); g.quadraticCurveTo(15, -10, 3, -40); g.fill(); }
-      g.setTransform(U, 0, 0, U, FX(0), FY(-.103)); { const l = g.createRadialGradient(0, 2, 0, 0, 2, 17); l.addColorStop(0, o.lip || 'rgba(225,95,100,.42)'); l.addColorStop(1, 'rgba(225,95,100,0)'); g.fillStyle = l; g.beginPath(); g.ellipse(0, 3, 17, 9, 0, 0, TAU); g.fill(); }
+      g.setTransform(U, 0, 0, U, FX(0), FY(-.1)); { const l = g.createRadialGradient(0, 2, 0, 0, 2, 17); l.addColorStop(0, o.lip || 'rgba(225,85,95,.62)'); l.addColorStop(1, 'rgba(225,95,100,0)'); g.fillStyle = l; g.beginPath(); g.ellipse(0, 3, 17, 9, 0, 0, TAU); g.fill(); }
       g.setTransform(U, 0, 0, U, FX(0), FY(-.074)); g.fillStyle = 'rgba(205,120,110,.6)'; g.beginPath(); g.moveTo(-1, -9); g.quadraticCurveTo(6, 0, 1, 8); g.quadraticCurveTo(-3, 3, -1, -9); g.fill();
-      g.setTransform(U, 0, 0, U, FX(0), FY(-.101)); const w = o.male ? 24 : 17, sm = o.smile === undefined ? 4 : o.smile; g.strokeStyle = o.mouth || '#a3505a'; g.lineWidth = 2.8; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * .4, sm, 0, sm * .6); g.quadraticCurveTo(w * .4, sm, w, 0); g.stroke();
+      g.setTransform(U, 0, 0, U, FX(0), FY(-.098)); const w = o.male ? 22 : 16, sm = o.smile === undefined ? 4 : o.smile; g.strokeStyle = o.mouth || '#a3505a'; g.lineWidth = 2.8; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * .4, sm, 0, sm * .6); g.quadraticCurveTo(w * .4, sm, w, 0); g.stroke();
       g.strokeStyle = 'rgba(205,120,110,.45)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-6, 11); g.lineTo(6, 11); g.stroke();
     });
   }
@@ -156,7 +156,7 @@ function modelKit(TH = .005) {
 return tm(0xd8cbc7, { map: faceTexture(o), kind: 'face' });
   }
   // 頭型各高度：[y, 半寬, 前緣 z, 後緣 z]，下巴收尖、臉頰圓、眼窩略凹
-  const HEAD = [[-.135, .003, .076, .062], [-.131, .018, .083, .042], [-.122, .035, .088, .014], [-.11, .051, .092, -.012], [-.094, .0655, .095, -.038], [-.075, .077, .0975, -.067], [-.055, .0845, .099, -.085], [-.035, .0905, .099, -.097], [-.012, .094, .101, -.104], [.015, .0965, .104, -.107], [.045, .0965, .1035, -.108], [.075, .09, .096, -.102], [.105, .075, .078, -.085], [.13, .052, .054, -.062], [.143, .026, .024, -.035], [.148, .002, -.003, -.007]];
+  const HEAD = [[-.131, .003, .077, .062], [-.1275, .0145, .0835, .042], [-.119, .029, .088, .014], [-.107, .0435, .092, -.012], [-.091, .058, .095, -.038], [-.073, .0705, .0975, -.067], [-.055, .0795, .099, -.085], [-.035, .0865, .099, -.097], [-.012, .0915, .101, -.104], [.015, .0965, .104, -.107], [.045, .0965, .1035, -.108], [.075, .09, .096, -.102], [.105, .075, .078, -.085], [.13, .052, .054, -.062], [.143, .026, .024, -.035], [.148, .002, -.003, -.007]];
   function headMesh(b, face, skin, jaw = 1, ears = true, top = 1) { // top < 1：頭頂壓低，塞進既有的頭髮裡
     const N = 34, c = new THREE.CatmullRomCurve3(HEAD.map(r => new V3(r[0], r[1], r[2]))), c2 = new THREE.CatmullRomCurve3(HEAD.map(r => new V3(r[0], r[3], 0)));
     const R = []; for (let j = 0; j < N; j++) { const p = c.getPoint(j / (N - 1)), q = c2.getPoint(j / (N - 1)); R.push([p.x * (p.x > 0 ? top : 1), p.y * (p.x > .03 ? 1 - (1 - top) * .35 : 1) * (p.x < -.04 ? 1 + (jaw - 1) * Math.min(1, (-.04 - p.x) / .04) : 1), p.z, q.y]); }
@@ -166,8 +166,8 @@ return tm(0xd8cbc7, { map: faceTexture(o), kind: 'face' });
       return [x, r[0], m + Math.sign(k) * Math.pow(Math.abs(k), k > 0 ? .88 : 1) * h + (k > 0 ? nose : 0)];
     }, (u, v, p) => [p[0] / .24 + .5, (p[1] + .14) / .24]);
     // 臉的受光法線改用平滑的蛋形，避免鼻子嘴巴附近出現破碎陰影（描邊仍用真正的法線）
-    put(b, g, face, { light: (x, y, z) => { const l = Math.hypot(x / .097, .35, (z + .02) / .12); return [x / .097 / l, .35 / l, (z + .02) / .12 / l]; } });
-    if (ears) for (const s of [-1, 1]) put(b, sph(.016, 12, 9), skin, { x: s * .094, y: -.042, z: -.008, sx: .5, sy: 1.5 });
+    put(b, g, face, { light: (x, y, z) => { const l = Math.hypot(x / .097, .35, (z + .02) / .12); return [x / .097 / l, .35 / l, (z + .02) / .12 / l]; }, lineW: .0021 });
+    if (ears) for (const s of [-1, 1]) put(b, sph(.016, 12, 9), skin, { x: s * .09, y: -.042, z: -.008, sx: .5, sy: 1.5 });
   }
   const hairTex = (a, b, c, streak = 'rgba(150,155,190,.13)') => tx(256, 256, g => { const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, a); gr.addColorStop(.55, b); gr.addColorStop(1, c); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? 'rgba(6,6,16,.22)' : streak; g.fillRect((i * 67) % 256, 0, 1 + i % 3, 256); } });
   // 動漫頭掛到模型的頭骨上；dy/dz 為頭骨原點到頭部中心的距離

@@ -23,7 +23,7 @@ function makeRin(def, skinId) {
   const sailor = skinId === 'sailor';
   const K = modelKit(.0036), { PI, strand, bag, put, box, group, tm } = K;
   const R = K.rig(def, { hip: 1.016, torso: 1.136, head: .47, legX: .088, thigh: .41, armX: .172, armY: .336, upper: .237, spread: .3 });
-  const C = glbChar(sailor ? RIN_SAILOR : RIN_MODEL, R, { line: .0026, shape: figure({ waist: 1.262, waistK: sailor ? .2 : .1, waistW: .075, bust: 1.388, bustZ: sailor ? .03 : .016, tuck: sailor ? .006 : 0, hip: 1.07, hipK: sailor ? .03 : .02, leg: [[.1, 1], [.2, sailor ? .7 : .8], [.3, sailor ? .8 : .84], [.46, .93], [.6, .84], [.75, .91], [.95, .98]], legX: [[.1, .1], [.6, .09], [.95, .088]], legZ: [[.2, -.045], [.45, -.045], [.62, -.006], [.9, .002]], arm: [[.172, 1.472, -.032], [.4, 1.058, -.032]], armK: sailor ? [[0, .9], [.3, .78], [.7, .84], [.9, 1]] : [[0, .93], [.4, .95], [1, 1]], shoulder: .012 }), mat: [{ color: sailor ? 0xcac8d2 : 0xe0dce0 }] });
+  const C = glbChar(sailor ? RIN_SAILOR : RIN_MODEL, R, { scale: .965, legs: 1.09, line: .0026, shape: figure({ waist: 1.262, waistK: sailor ? .2 : .1, waistW: .075, bust: 1.388, bustZ: sailor ? .03 : .016, tuck: sailor ? .006 : 0, hip: 1.07, hipK: sailor ? .03 : .02, leg: [[.1, 1], [.2, sailor ? .7 : .8], [.3, sailor ? .8 : .84], [.46, .93], [.6, .84], [.75, .91], [.95, .98]], legX: [[.1, .1], [.6, .09], [.95, .088]], legZ: [[.2, -.045], [.45, -.045], [.62, -.006], [.9, .002]], arm: [[.172, 1.472, -.032], [.4, 1.058, -.032]], armK: sailor ? [[0, .9], [.3, .78], [.7, .84], [.9, 1]] : [[0, .93], [.4, .95], [1, 1]], shoulder: .012 }), mat: [{ color: sailor ? 0xcac8d2 : 0xe0dce0 }] });
 
   if (sailor) { // 水手服的紅領巾：立體蝴蝶結，垂帶會飄
     const red = tm(0xb82636), bowG = group(C.bones.Chest, 0, .15, .196), rb = bag(bowG);
@@ -37,7 +37,7 @@ function makeRin(def, skinId) {
 
   /* ---------- 頭與頭髮 ---------- */
   const face = K.faceMat({ skin: '#ffe2d5', iris: ['#4a0614', '#930c22', '#d81f36', '#f58a80'], rim: '#5a0a18', pupil: '#3a0410', lash: '#1d1420', brow: '#3a3344', tilt: .05, browTilt: 4 });
-  const FK = .86, headG = K.mountHead(C, FK, .135 * FK - .01, .014), hb = bag(headG), skin = tm(0xe8c6b8, { kind: 'skin' });
+  const FK = .8, headG = K.mountHead(C, FK, .135 * FK - .01, .014), hb = bag(headG), skin = tm(0xe8c6b8, { kind: 'skin' });
   K.headMesh(hb, face, skin);
   const hairM = tm(0xffffff, { map: K.hairTex('#26262f', '#1f1f27', '#2c2a38'), kind: 'hair', hi: 0x8088ac });
   C.slot('hair', K, id => hairStyle(K, R, headG, id === 'base' ? 'long' : id, hairM, 0xb82636));

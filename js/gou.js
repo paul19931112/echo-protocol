@@ -3,7 +3,7 @@
 function makeGou(def) {
   const K = modelKit(.004), { PI, loft, strand, bag, put, box, group, tx, poly, tm, cyl } = K;
   const R = K.rig(def, { hip: .95, torso: 1.166, head: .59, legX: .117, thigh: .32, armX: .233, armY: .428, upper: .266, spread: .26 }), { tail } = R;
-  const C = glbChar(GOU_MODEL, R, { scale: 1.06, line: .0032, mat: [{ color: 0xe6e2e0 }] });
+  const C = glbChar(GOU_MODEL, R, { scale: 1.03, legs: 1.12, line: .0032, mat: [{ color: 0xe6e2e0 }] });
   const hazT = tx(128, 64, g => { g.fillStyle = '#eaa925'; g.fillRect(0, 0, 128, 64); for (let i = 0; i < 4; i++) poly(g, '#cf3a2a', [[14 + i * 26, 48], [26 + i * 26, 48], [38 + i * 26, 16], [26 + i * 26, 16]]); g.strokeStyle = '#8a5f12'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 60); });
   const steel = tm(0x8b9099, { kind: 'metal' }), red = tm(0xc32e36), skin = tm(0xdcae92, { kind: 'skin' });
   /* ---------- 會飄動的紅色織帶 ---------- */
@@ -12,7 +12,7 @@ function makeGou(def) {
 
   /* ---------- 頭：黑色凌亂短髮、琥珀挑染 ---------- */
   const face = K.faceMat({ skin: '#fbd9c2', shade: 'rgba(170,100,85,.45)', iris: ['#4a2408', '#8a4c10', '#d08a24', '#f5c766'], rim: '#4a2810', pupil: '#2c1406', lash: '#1b1518', brow: '#231c20', tilt: .07, browTilt: 12, browW: 8, male: true, sx: 1.0, sy: .8, under: 'rgba(120,65,50,.7)', mouth: '#8a4438', smile: 3, lip: 'rgba(190,100,85,.2)' });
-  const FK = .82, headG = K.mountHead(C, FK, .145 * FK - .006, .03), hb = bag(headG); K.headMesh(hb, face, skin, 1.09);
+  const FK = .78, headG = K.mountHead(C, FK, .145 * FK - .006, .03), hb = bag(headG); K.headMesh(hb, face, skin, 1.09);
   const hair = tm(0xffffff, { map: K.hairTex('#2c272b', '#231f23', '#3a3033', 'rgba(160,135,120,.12)'), kind: 'hair', hi: 0x8a6c48 });
   put(hb, loft([[-.07, .075, .07, 0, -.04], [-.03, .104, .104, 0, -.014], [.02, .11, .116, 0, -.007], [.062, .11, .116, 0, -.007]], { a0: 1.35, a1: TAU - 1.35, seg: 24 }), hair); put(hb, loft([[.055, .11, .116, 0, -.007], [.1, .104, .11, 0, -.008], [.14, .078, .084, 0, -.009], [.16, .046, .05, 0, -.01], [.168, .002, .002, 0, -.01]], { seg: 28 }), hair);
   const amber = tm(0xb98a3c);
