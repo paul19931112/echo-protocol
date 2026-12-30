@@ -8,7 +8,7 @@ function glbChar(data, R, o = {}) {
   bones.forEach((b, i) => { rest.push(b.position.clone()); if (par[i] >= 0) { bones[par[i]].add(b); rest[i].add(rest[par[i]]); } else root.add(b); });
   const skel = new THREE.Skeleton(bones, rest.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
   /* ---------- 網格 ---------- */
-  const meshes = [], lines = [], A = { root, bones: B, grip: 0, gripTo: 0, twist: .72, last: 0, dyeMats: {} };
+  const texs = [], meshes = [], lines = [], A = { root, bones: B, grip: 0, gripTo: 0, twist: .72, last: 0, dyeMats: {} };
   data.prims.forEach((p, n) => {
     const g = new THREE.BufferGeometry(), F = (a, k, norm) => new THREE.BufferAttribute(a, k, norm), pos = dec(p.p, Float32Array), n8 = dec(p.nr, Int8Array), nr = new Float32Array(n8.length);
     for (let i = 0; i < n8.length; i++) nr[i] = n8[i] / 127;
@@ -27,14 +27,14 @@ function glbChar(data, R, o = {}) {
         if (l > 0) for (let k = 0; k < 3; k++) nr[i * 3 + k] = N[k] / l;
       }
     }
-    const im = new Image(), t = new THREE.Texture(im); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; im.src = p.map;
+    const im = new Image(), share = p.mapOf !== undefined, t = share ? texs[p.mapOf] : new THREE.Texture(im); texs.push(t); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; im.onload = () => { t.needsUpdate = true; }; if (!share) im.src = p.map;
     const dy = p.dye ? dyeKit(p.dye) : null; if (dy) A.dyeKit = dy;
     const mat = nprMat(0xffffff, Object.assign({ kind: 'sheet', dye: dy, map: t, skinning: true, vertexColors: !!p.c, side: THREE.DoubleSide }, o.mat && o.mat[n])); mat.color.convertSRGBToLinear();
     const add = (geo, m) => { const s = new THREE.SkinnedMesh(geo, m); s.frustumCulled = false; root.add(s); s.bind(skel, new THREE.Matrix4()); return s; };
     const m = add(g, mat); m.castShadow = true; meshes.push(m);
     if (o.line) { // 描邊：同一份資料，位置沿法線往外推
       const q = new Float32Array(pos.length); for (let i = 0; i < q.length; i++) q[i] = pos[i] + nr[i] * (n ? o.line2 || o.line : o.line);
-      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); const lm = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0x4c4450).convertSRGBToLinear(), side: THREE.BackSide, skinning: true }); if (dy) { lm.onBeforeCompile = dy.patch; lm.customProgramCacheKey = () => 'line-dye'; } const e = add(l, lm); e.userData.outline = true; lines.push(e);
+      const l = g.clone(); l.setAttribute('position', F(q, 3)); l.deleteAttribute('color'); if (p.ln) l.setDrawRange(0, p.ln); const lm = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0x4c4450).convertSRGBToLinear(), side: THREE.BackSide, skinning: true }); if (dy) { lm.onBeforeCompile = dy.patch; lm.customProgramCacheKey = () => 'line-dye'; } const e = add(l, lm); e.userData.outline = true; lines.push(e);
     }
   });
   /* ---------- 動作轉換：模型骨頭靜止時都沒有旋轉，所以「世界旋轉 = 關節旋轉 × 對齊」 ---------- */
@@ -98,6 +98,10 @@ function glbChar(data, R, o = {}) {
     if (R.tails && B.TailRoot) { // 馬尾：越尾端越慢跟上
       const a = R.tails[0] ? Math.max(-.3, R.tails[0].rotation.x) : 0; hair[0] += (a - hair[0]) * Math.min(1, dt * 14); hair[1] += (hair[0] - hair[1]) * Math.min(1, dt * 9); hair[2] += (hair[1] - hair[2]) * Math.min(1, dt * 7);
       const h = W[ix.TailRoot].copy(W[ix.Head]); h.slerp(ID, .25); ['TailUpper', 'TailMid', 'TailEnd'].forEach((n, i) => { t1.setFromAxisAngle(X, hair[i] * [.6, .95, 1.2][i]); W[ix[n]].copy(h).slerp(ID, .35 + i * .2).multiply(t1); });
+    }
+    if (R.tails && B.HairTop) { // 披在背後的長髮：上段跟著頭、下段貼著背，越尾端越慢跟上
+      const a = R.tails[0] ? Math.max(-.12, Math.min(.5, R.tails[0].rotation.x)) : 0; hair[0] += (a - hair[0]) * Math.min(1, dt * 14); hair[1] += (hair[0] - hair[1]) * Math.min(1, dt * 9); hair[2] += (hair[1] - hair[2]) * Math.min(1, dt * 7);
+      ['HairTop', 'HairMid', 'HairEnd'].forEach((n, i) => { t1.setFromAxisAngle(X, hair[i] * [.25, .5, .8][i]); W[ix[n]].copy(W[ix.Head]).slerp(W[ix.Chest], .35 + i * .3).multiply(t1); });
     }
     if (A.tick) A.tick(dt);
     bones.forEach((b, i) => { if (par[i] < 0) b.quaternion.copy(W[i]); else b.quaternion.copy(t1.copy(W[par[i]]).invert()).multiply(W[i]); });

@@ -302,9 +302,9 @@ function rbox(w, h, d, r) {
   g.computeVertexNormals(); return g;
 }
 /* ---- 角色模型在 js/rin.js、js/vera.js、js/gou.js，BOSS 在 js/bear.js ---- */
-const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou }[def.id] || makeDealer)(def, skin);
+const makeChar = (def, skin) => ({ rin: makeRin, vera: makeVera, gou: makeGou, ruby: makeRuby }[def.id] || makeDealer)(def, skin);
 /* ---- 服裝：第一次換上時才建立模型，之後留著重複用；選擇記在瀏覽器裡 ---- */
-const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']], ruby: [['base', '黑西裝背心']], tang: [['base', '立領背心']], amber: [['base', '鎏金織錦背心']] };
+const SKINS = { rin: [['base', '緋刃戰鬥服'], ['sailor', '水手服']], vera: [['base', '蒼星風衣'], ['miko', '巫女服']], gou: [['base', '重裝工作服']], ruby: [['base', '黑西裝 Luxe'], ['noir', '黑西裝 Noir']], tang: [['base', '立領背心']], amber: [['base', '鎏金織錦背心']] };
 const skinOf = id => { const s = localStorage.getItem('echo-skin-' + id); return SKINS[id].some(x => x[0] === s) ? s : 'base'; };
 const wardrobe = {};
 // 貼圖是非同步解碼的：還沒好之前先不顯示，免得閃一下全黑
